@@ -11,6 +11,7 @@ from src.departments.packaging import run_packaging
 from src.departments.quality import NODE_ID as QUALITY
 from src.departments.quality import run_quality
 from src.graphs.registry import Edge, GraphRegistry, WorkflowDefinition
+from src.ports.eval import EvalPort
 from src.ports.llm import LlmPort
 
 STARTER_WORKFLOW_ID = "starter_factory"
@@ -20,6 +21,7 @@ def build_starter_definition(
     sdd_id: str = "DES-0002",
     *,
     llm: Optional[LlmPort] = None,
+    eval_port: Optional[EvalPort] = None,
 ) -> WorkflowDefinition:
     wf = WorkflowDefinition(
         workflow_id=STARTER_WORKFLOW_ID,
@@ -27,16 +29,16 @@ def build_starter_definition(
         entry_node=ASSEMBLY,
     )
 
-    if llm is None:
+    if llm is None and eval_port is None:
         wf.register_node(ASSEMBLY, run_assembly)
         wf.register_node(QUALITY, run_quality)
     else:
-        # Closures keep GraphRunner's unary call signature while injecting LlmPort.
+        # Closures keep GraphRunner's unary call signature while injecting ports.
         def _assembly(traveler):
             return run_assembly(traveler, llm=llm)
 
         def _quality(traveler):
-            return run_quality(traveler, llm=llm)
+            return run_quality(traveler, llm=llm, eval_port=eval_port)
 
         wf.register_node(ASSEMBLY, _assembly)
         wf.register_node(QUALITY, _quality)
@@ -72,7 +74,8 @@ def register_starter(
     sdd_id: str = "DES-0002",
     *,
     llm: Optional[LlmPort] = None,
+    eval_port: Optional[EvalPort] = None,
 ) -> WorkflowDefinition:
-    definition = build_starter_definition(sdd_id=sdd_id, llm=llm)
+    definition = build_starter_definition(sdd_id=sdd_id, llm=llm, eval_port=eval_port)
     registry.register(definition)
     return definition

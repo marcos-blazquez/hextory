@@ -5,6 +5,11 @@ Pure department. Controlled via payload flags for first-slice tests:
   payload["fail_until_rework"] = N  → FAIL while rework_count < N, else PASS
   payload["llm_assist"] + injected LlmPort → optional short note (does not
     override force_quality / fail_until decisions).
+
+Optional ``eval_port``: when configured, scores the traveler, records each
+result as ``ArtifactRef(kind="eval_score")`` plus an audit event, and turns
+any ``score < threshold`` into FAIL so existing rework/escalation applies.
+When ``eval_port`` is omitted, behavior is unchanged.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from src.domain.traveler import (
     QualityReport,
     utc_now,
 )
+from src.ports.eval import EvalPort, artifact_ref_for_eval
 from src.ports.id_generator import IdGenerator, UuidGenerator
 from src.ports.llm import LlmPort
 from src.policies.rework import next_status_after_fail
@@ -47,11 +53,37 @@ def _decide_result(traveler: DigitalTraveler) -> QualityResult:
     return QualityResult.FAIL
 
 
+def _record_eval(traveler: DigitalTraveler, eval_port: EvalPort) -> bool:
+    """Score ``traveler``, append eval artifacts + audit. True if any score < threshold."""
+    failed = False
+    for result in eval_port.evaluate(traveler):
+        traveler.artifact_refs = [
+            *traveler.artifact_refs,
+            artifact_ref_for_eval(traveler.traveler_id, result),
+        ]
+        traveler.audit = [
+            *traveler.audit,
+            AuditEvent(
+                at=utc_now(),
+                actor="quality",
+                action="eval_score",
+                detail=(
+                    f"{result.scorer} score={result.score} "
+                    f"threshold={result.threshold} passed={result.passed}"
+                ),
+            ),
+        ]
+        if result.score < result.threshold:
+            failed = True
+    return failed
+
+
 def run_quality(
     traveler: DigitalTraveler,
     *,
     id_generator: IdGenerator | None = None,
     llm: Optional[LlmPort] = None,
+    eval_port: Optional[EvalPort] = None,
 ) -> DigitalTraveler:
     ids = id_generator or UuidGenerator()
     traveler.status = TravelerStatus.QUALITY_CHECK
@@ -80,6 +112,8 @@ def run_quality(
         ]
 
     result = _decide_result(traveler)
+    if eval_port is not None and _record_eval(traveler, eval_port):
+        result = QualityResult.FAIL
     report_id = ids.new_id("qr_")
 
     if result == QualityResult.PASS:
