@@ -14,6 +14,9 @@ is wired.
 
 Metrics (DES-0006 / Q-OBS-3): after ``run``, dump counters to stdout (``--metrics-dump``)
 or a file (``--metrics-file PATH``). No HTTP ``/metrics`` on local first slice.
+
+Eval: ``--eval`` wires the default deterministic scorers into quality and prints
+``eval_scores`` from ``ArtifactRef(kind="eval_score")``. Omitted → default path.
 """
 
 from __future__ import annotations
@@ -34,8 +37,10 @@ from src.gateway.request_gateway import RequestGateway
 from src.graphs.registry import GraphRegistry
 from src.graphs.runtime import PureGraphRunner
 from src.graphs.starter import register_starter
+from src.policies.eval_scorers import DeterministicEval, default_scorers
 from src.policies.gate import PolicyGatekeeper
 from src.ports.checkpointer import Checkpointer
+from src.ports.eval import EvalPort, decode_eval_digest
 from src.ports.graph_runner import GraphRunner
 from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
 from src.ports.llm import LlmPort, NullLlm
@@ -79,6 +84,7 @@ def build_gateway(
     llm: Optional[LlmPort] = None,
     idempotency_store: Optional[IdempotencyStore] = None,
     metrics: Optional[MetricsPort] = None,
+    eval_port: Optional[EvalPort] = None,
 ) -> tuple[RequestGateway, Checkpointer]:
     """Wire Gatekeeper + starter registry + checkpointer + optional GraphRunner/LLM.
 
@@ -100,7 +106,7 @@ def build_gateway(
     gatekeeper = PolicyGatekeeper(reader)
     selected_llm: LlmPort = llm if llm is not None else NullLlm()
     registry = GraphRegistry()
-    register_starter(registry, sdd_id="DES-0002", llm=selected_llm)
+    register_starter(registry, sdd_id="DES-0002", llm=selected_llm, eval_port=eval_port)
 
     resolved_store = store_dir or default_store_dir(root)
     if checkpointer is not None:
@@ -148,6 +154,19 @@ def _print_traveler_summary(traveler: Any, *, denied: bool = False, reason: str 
         print(f"quality_fail_artifacts={len(fail_arts)}")
         for a in fail_arts[-3:]:
             print(f"  {a.kind}: {a.uri}")
+    eval_arts = [a for a in traveler.artifact_refs if a.kind == "eval_score"]
+    if eval_arts:
+        print("eval_scores:")
+        for a in eval_arts:
+            doc = decode_eval_digest(a.digest) or {}
+            scorer = doc.get("scorer", a.uri.rsplit("/", 1)[-1])
+            score = doc.get("score")
+            threshold = doc.get("threshold")
+            passed = doc.get("passed")
+            passed_txt = "true" if passed is True else "false" if passed is False else "?"
+            print(
+                f"  {scorer} score={score} threshold={threshold} passed={passed_txt}"
+            )
     history = traveler.routing_history
     tail = history[-5:] if len(history) > 5 else history
     print("routing_history (tail):")
@@ -179,9 +198,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     metrics: Optional[MetricsPort] = None
     if getattr(args, "metrics_dump", False) or getattr(args, "metrics_file", None):
         metrics = InMemoryMetrics()
+    eval_port: Optional[EvalPort] = None
+    if getattr(args, "eval", False):
+        eval_port = DeterministicEval(default_scorers())
     if args.memory:
         gateway, _ = build_gateway(
-            root=root, use_memory=True, runtime=runtime, llm=llm, metrics=metrics
+            root=root,
+            use_memory=True,
+            runtime=runtime,
+            llm=llm,
+            metrics=metrics,
+            eval_port=eval_port,
         )
     else:
         gateway, _ = build_gateway(
@@ -190,6 +217,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             runtime=runtime,
             llm=llm,
             metrics=metrics,
+            eval_port=eval_port,
         )
     payload: dict[str, Any] = {}
     if args.payload:
@@ -297,6 +325,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--metrics-file",
         default=None,
         help="After run, write metric dump to this file path (Q-OBS-3)",
+    )
+    run_p.add_argument(
+        "--eval",
+        action="store_true",
+        help="Enable default deterministic eval scorers and print eval_score results",
     )
     run_p.set_defaults(func=cmd_run)
 

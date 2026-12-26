@@ -1,0 +1,120 @@
+{
+  "schema": "hextory.eval_score@0.1",
+  "description": "Shared test vectors for eval_score documents. schema_valid=true documents MUST validate against eval-score-0.1.schema.json; schema_valid=false documents MUST be rejected.",
+  "vectors": [
+    {
+      "id": "VEC-01",
+      "description": "passing eval_result at threshold equality",
+      "schema_valid": true,
+      "document": {
+        "schema": "hextory.eval_score@0.1",
+        "scorer": "acceptance_criteria",
+        "score": 1.0,
+        "threshold": 1.0,
+        "passed": true,
+        "details": { "passed_count": 2, "total": 2 }
+      }
+    },
+    {
+      "id": "VEC-02",
+      "description": "failing eval_result when score < threshold",
+      "schema_valid": true,
+      "document": {
+        "schema": "hextory.eval_score@0.1",
+        "scorer": "acceptance_criteria",
+        "score": 0.5,
+        "threshold": 1.0,
+        "passed": false,
+        "details": { "passed_count": 1, "total": 2 }
+      }
+    },
+    {
+      "id": "VEC-03",
+      "description": "passing eval_result when score > threshold",
+      "schema_valid": true,
+      "document": {
+        "schema": "hextory.eval_score@0.1",
+        "scorer": "rework_budget",
+        "score": 1.0,
+        "threshold": 0.0,
+        "passed": true
+      }
+    },
+    {
+      "id": "VEC-04",
+      "description": "ArtifactRef kind=eval_score with digest payload",
+      "schema_valid": true,
+      "document": {
+        "kind": "eval_score",
+        "uri": "memory://eval/trv_example/acceptance_criteria",
+        "digest": "{\"passed\":false,\"schema\":\"hextory.eval_score@0.1\",\"score\":0.5,\"scorer\":\"acceptance_criteria\",\"threshold\":1.0}"
+      }
+    },
+    {
+      "id": "VEC-05",
+      "description": "score above 1.0 is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.eval_score@0.1",
+        "scorer": "acceptance_criteria",
+        "score": 1.5,
+        "threshold": 1.0,
+        "passed": true
+      }
+    },
+    {
+      "id": "VEC-06",
+      "description": "score below 0.0 is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.eval_score@0.1",
+        "scorer": "artifact_refs",
+        "score": -0.1,
+        "threshold": 1.0,
+        "passed": false
+      }
+    },
+    {
+      "id": "VEC-07",
+      "description": "eval_result missing required passed",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.eval_score@0.1",
+        "scorer": "acceptance_criteria",
+        "score": 1.0,
+        "threshold": 1.0
+      }
+    },
+    {
+      "id": "VEC-08",
+      "description": "artifact with wrong kind is rejected",
+      "schema_valid": false,
+      "document": {
+        "kind": "ship_manifest",
+        "uri": "memory://manifests/trv_example.json",
+        "digest": "abc"
+      }
+    },
+    {
+      "id": "VEC-09",
+      "description": "eval_score artifact missing digest is rejected",
+      "schema_valid": false,
+      "document": {
+        "kind": "eval_score",
+        "uri": "memory://eval/trv_example/acceptance_criteria"
+      }
+    },
+    {
+      "id": "VEC-10",
+      "description": "unknown schema id is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.eval_score@0.0",
+        "scorer": "acceptance_criteria",
+        "score": 1.0,
+        "threshold": 1.0,
+        "passed": true
+      }
+    }
+  ]
+}

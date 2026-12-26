@@ -2,6 +2,7 @@
 
 from src.ports.checkpointer import Checkpointer
 from src.ports.clock import Clock, SystemClock
+from src.ports.eval import EvalPort, EvalResult, NoOpEval
 from src.ports.gatekeeper import GateDecision, Gatekeeper
 from src.ports.graph_runner import GraphRunner
 from src.ports.id_generator import IdGenerator, UuidGenerator
@@ -27,6 +28,8 @@ __all__ = [
     "Checkpointer",
     "Clock",
     "EnvironmentSource",
+    "EvalPort",
+    "EvalResult",
     "FROZEN_METRIC_NAMES",
     "FakeLlm",
     "GateDecision",
@@ -39,6 +42,7 @@ __all__ = [
     "KernelVariableResolver",
     "LlmPort",
     "MetricsPort",
+    "NoOpEval",
     "NoOpMetrics",
     "NullLlm",
     "ResolveError",

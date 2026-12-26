@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/marcos-blazquez/hextory/main/docs/contracts/eval-score-0.1.schema.json",
+  "title": "hextory.eval_score@0.1",
+  "description": "Language-neutral contract for a quality-gate eval score. A document is exactly one of: eval_result, or an ArtifactRef with kind=eval_score whose digest is canonical JSON of an eval_result. passed is true iff score >= threshold. Scores and thresholds are in [0.0, 1.0].",
+  "oneOf": [
+    { "$ref": "#/$defs/eval_result" },
+    { "$ref": "#/$defs/eval_score_artifact" }
+  ],
+  "$defs": {
+    "schema_id": {
+      "const": "hextory.eval_score@0.1"
+    },
+    "unit_interval": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "scorer_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "eval_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "scorer", "score", "threshold", "passed"],
+      "properties": {
+        "schema": { "$ref": "#/$defs/schema_id" },
+        "scorer": { "$ref": "#/$defs/scorer_name" },
+        "score": { "$ref": "#/$defs/unit_interval" },
+        "threshold": { "$ref": "#/$defs/unit_interval" },
+        "passed": { "type": "boolean" },
+        "details": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "eval_score_artifact": {
+      "description": "DigitalTraveler ArtifactRef recorded by quality when eval scoring is configured. digest is canonical compact JSON of an eval_result (sorted keys).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "uri", "digest"],
+      "properties": {
+        "kind": { "const": "eval_score" },
+        "uri": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^memory://eval/.+/.+$"
+        },
+        "digest": {
+          "description": "Canonical JSON encoding of $defs/eval_result.",
+          "type": "string",
+          "minLength": 2
+        }
+      }
+    }
+  }
+}
