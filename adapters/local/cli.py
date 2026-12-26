@@ -1,4 +1,4 @@
-"""Local CLI: hextory run / status (DES-0002-J).
+"""Local CLI: hextory run / status / trajectory (DES-0002-J).
 
 Default persistence is FileCheckpointer under ``.hextory/`` (travelers + FAIL
 artifacts + idempotency map). Pass ``checkpointer=MemoryCheckpointer()`` or
@@ -17,6 +17,9 @@ or a file (``--metrics-file PATH``). No HTTP ``/metrics`` on local first slice.
 
 Eval: ``--eval`` wires the default deterministic scorers into quality and prints
 ``eval_scores`` from ``ArtifactRef(kind="eval_score")``. Omitted → default path.
+
+Trajectory: ``hextory trajectory <traveler_id>`` is a read-only export of the
+persisted traveler timeline (routing, quality, artifacts, eval scores, audit).
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from adapters.local.file_idempotency import FileIdempotencyStore
 from adapters.local.memory_checkpointer import MemoryCheckpointer
 from adapters.local.metrics_dump import dump_metrics
 from adapters.local.sdd_status_reader import LocalSddStatusReader
+from src.domain.trajectory import build_trajectory, format_trajectory_text, trajectory_json
 from src.gateway.request_gateway import RequestGateway
 from src.graphs.registry import GraphRegistry
 from src.graphs.runtime import PureGraphRunner
@@ -184,6 +188,8 @@ def _deny_reason(traveler: Any) -> str:
 def _store_dir_from_args(args: argparse.Namespace, root: Path) -> Path:
     if getattr(args, "store_dir", None):
         return Path(args.store_dir)
+    if getattr(args, "state_dir", None):
+        return Path(args.state_dir)
     return default_store_dir(root)
 
 
@@ -241,6 +247,42 @@ def cmd_run(args: argparse.Namespace) -> int:
     if metrics is not None:
         dump_metrics(metrics, dest=getattr(args, "metrics_file", None) or None)
     return 1 if result.denied else 0
+
+
+def _checkpointer_from_args(args: argparse.Namespace, root: Path) -> Checkpointer:
+    if getattr(args, "memory", False):
+        return MemoryCheckpointer()
+    return FileCheckpointer(_store_dir_from_args(args, root))
+
+
+def cmd_trajectory(args: argparse.Namespace) -> int:
+    """Read-only trajectory export over the local checkpointer."""
+    root = _repo_root()
+    traveler_id = args.traveler_id
+    checkpointer = _checkpointer_from_args(args, root)
+    traveler = checkpointer.load(traveler_id)
+    if traveler is None:
+        print(f"traveler not found: {traveler_id}", file=sys.stderr)
+        store = _store_dir_from_args(args, root)
+        print(
+            f"hint: expected file under {store / 'travelers'}",
+            file=sys.stderr,
+        )
+        return 1
+
+    trajectory = build_trajectory(traveler, audit_events=traveler.audit)
+    fmt = (getattr(args, "format", None) or "text").strip().lower()
+    if fmt == "json":
+        rendered = trajectory_json(trajectory)
+    else:
+        rendered = format_trajectory_text(trajectory)
+
+    output = getattr(args, "output", None)
+    if output:
+        Path(output).write_text(rendered, encoding="utf-8")
+    else:
+        sys.stdout.write(rendered)
+    return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -353,6 +395,39 @@ def build_parser() -> argparse.ArgumentParser:
         help="Graph runner used when building gateway (status loads via checkpointer)",
     )
     st_p.set_defaults(func=cmd_status)
+
+    tr_p = sub.add_parser(
+        "trajectory",
+        help="Export a read-only run trajectory (json or text)",
+    )
+    tr_p.add_argument("traveler_id", help="Traveler id to inspect")
+    tr_p.add_argument(
+        "--format",
+        choices=["json", "text"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    tr_p.add_argument(
+        "--output",
+        default=None,
+        help="Write the trajectory to this path instead of stdout",
+    )
+    tr_p.add_argument(
+        "--store-dir",
+        default=None,
+        help=f"FileCheckpointer root (default: <repo>/{DEFAULT_STORE_DIRNAME})",
+    )
+    tr_p.add_argument(
+        "--state-dir",
+        default=None,
+        help="Alias for --store-dir (local checkpointer root)",
+    )
+    tr_p.add_argument(
+        "--memory",
+        action="store_true",
+        help="Use MemoryCheckpointer (empty unless same process)",
+    )
+    tr_p.set_defaults(func=cmd_trajectory)
 
     return parser
 
