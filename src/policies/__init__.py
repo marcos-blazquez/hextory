@@ -20,7 +20,13 @@ from src.policies.interceptors import (
     default_interceptor_chain,
     run_chain,
 )
-from src.policies.rework import default_max_rework, next_status_after_fail, should_escalate
+from src.policies.rework import (
+    ReworkStopReason,
+    classify_rework_stop,
+    default_max_rework,
+    next_status_after_fail,
+    should_escalate,
+)
 
 __all__ = [
     "DEFAULT_MAX_REQUESTS",
@@ -32,6 +38,8 @@ __all__ = [
     "PolicyGatekeeper",
     "QuotaTimeoutInterceptor",
     "RequestContext",
+    "ReworkStopReason",
+    "classify_rework_stop",
     "default_interceptor_chain",
     "default_max_rework",
     "default_scorers",

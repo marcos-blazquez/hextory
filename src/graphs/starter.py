@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Iterable, Optional
 
 from src.departments.assembly import NODE_ID as ASSEMBLY
 from src.departments.assembly import run_assembly
@@ -22,25 +22,44 @@ def build_starter_definition(
     *,
     llm: Optional[LlmPort] = None,
     eval_port: Optional[EvalPort] = None,
+    stop_on_repeated_defect: bool = False,
+    non_retryable_codes: Iterable[str] = (),
 ) -> WorkflowDefinition:
     wf = WorkflowDefinition(
         workflow_id=STARTER_WORKFLOW_ID,
         sdd_id=sdd_id,
         entry_node=ASSEMBLY,
     )
+    retry_codes = tuple(non_retryable_codes)
+    inject_quality = (
+        llm is not None
+        or eval_port is not None
+        or stop_on_repeated_defect
+        or bool(retry_codes)
+    )
 
-    if llm is None and eval_port is None:
+    if llm is None:
         wf.register_node(ASSEMBLY, run_assembly)
-        wf.register_node(QUALITY, run_quality)
     else:
-        # Closures keep GraphRunner's unary call signature while injecting ports.
+
         def _assembly(traveler):
             return run_assembly(traveler, llm=llm)
 
-        def _quality(traveler):
-            return run_quality(traveler, llm=llm, eval_port=eval_port)
-
         wf.register_node(ASSEMBLY, _assembly)
+
+    if not inject_quality:
+        wf.register_node(QUALITY, run_quality)
+    else:
+        # Closures keep GraphRunner's unary call signature while injecting ports.
+        def _quality(traveler):
+            return run_quality(
+                traveler,
+                llm=llm,
+                eval_port=eval_port,
+                stop_on_repeated_defect=stop_on_repeated_defect,
+                non_retryable_codes=retry_codes,
+            )
+
         wf.register_node(QUALITY, _quality)
 
     wf.register_node(PACKAGING, run_packaging)
@@ -75,7 +94,15 @@ def register_starter(
     *,
     llm: Optional[LlmPort] = None,
     eval_port: Optional[EvalPort] = None,
+    stop_on_repeated_defect: bool = False,
+    non_retryable_codes: Iterable[str] = (),
 ) -> WorkflowDefinition:
-    definition = build_starter_definition(sdd_id=sdd_id, llm=llm, eval_port=eval_port)
+    definition = build_starter_definition(
+        sdd_id=sdd_id,
+        llm=llm,
+        eval_port=eval_port,
+        stop_on_repeated_defect=stop_on_repeated_defect,
+        non_retryable_codes=non_retryable_codes,
+    )
     registry.register(definition)
     return definition
