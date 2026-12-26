@@ -1,6 +1,12 @@
 """Domain entities and value objects."""
 
 from src.domain.statuses import QualityResult, RoutingDecision, TravelerStatus
+from src.domain.trajectory import (
+    RunTrajectory,
+    TrajectoryEvent,
+    build_trajectory,
+    format_trajectory_text,
+)
 from src.domain.traveler import (
     DEFAULT_MAX_REWORK,
     ArtifactRef,
@@ -24,6 +30,10 @@ __all__ = [
     "QualityResult",
     "RoutingDecision",
     "RoutingEvent",
+    "RunTrajectory",
     "TraceEntry",
+    "TrajectoryEvent",
     "TravelerStatus",
+    "build_trajectory",
+    "format_trajectory_text",
 ]

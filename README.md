@@ -119,6 +119,13 @@ By default the CLI writes travelers and quality FAIL artifacts under **`.hextory
   idempotency/{key}.json
 ```
 
+Read-only trajectory export (routing, quality, artifacts, eval scores, audit) from the same store:
+
+```bash
+python -m adapters.local.cli trajectory trv_… --format text --store-dir /tmp/hextory-store
+python -m adapters.local.cli trajectory trv_… --format json --output /tmp/traj.json --store-dir /tmp/hextory-store
+```
+
 `checkpoint_ref` is a `file://…` URI. Cross-process status no longer needs `--from-json`:
 
 ```bash
