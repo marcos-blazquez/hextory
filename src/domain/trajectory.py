@@ -556,6 +556,13 @@ def _text_extras(event: TrajectoryEvent) -> str:
             suggested = defect.get("suggested_rework_node")
             if suggested:
                 parts.append(f"rework_node={suggested}")
+            details_text = defect.get("details") or ""
+            if isinstance(details_text, str):
+                for token in details_text.split():
+                    if token.startswith("rework_stop_reason=") or token.startswith(
+                        "repeated_defect_code="
+                    ):
+                        parts.append(token)
         report_id = details.get("report_id")
         if report_id:
             parts.append(f"report_id={report_id}")
@@ -574,6 +581,13 @@ def _text_extras(event: TrajectoryEvent) -> str:
         action = details.get("action")
         if action:
             parts.append(f"action={action}")
+        detail = details.get("detail") or ""
+        if isinstance(detail, str):
+            for token in detail.split():
+                if token.startswith("rework_stop_reason=") or token.startswith(
+                    "repeated_defect_code="
+                ):
+                    parts.append(token)
     elif event.kind == "route":
         actor = details.get("actor")
         if actor:
