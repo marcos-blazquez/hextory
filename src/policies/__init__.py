@@ -1,5 +1,14 @@
-"""Pure policies: gate rules, rework limits, interceptor ordering, eval scorers."""
+"""Pure policies: gate rules, rework limits, interceptor ordering, eval scorers, artifact manifests."""
 
+from src.policies.artifacts import (
+    DIGEST_MISMATCH_CODE,
+    ArtifactManifest,
+    ArtifactVerificationEntry,
+    build_artifact_manifest,
+    compute_file_sha256,
+    defect_for_digest_mismatch,
+    verify_artifact_digests,
+)
 from src.policies.eval_scorers import (
     DeterministicEval,
     default_scorers,
@@ -31,6 +40,9 @@ from src.policies.rework import (
 __all__ = [
     "DEFAULT_MAX_REQUESTS",
     "DEFAULT_QUOTA_WINDOW_SECONDS",
+    "DIGEST_MISMATCH_CODE",
+    "ArtifactManifest",
+    "ArtifactVerificationEntry",
     "DesignDocGateInterceptor",
     "DeterministicEval",
     "IdempotencyInterceptor",
@@ -39,10 +51,13 @@ __all__ = [
     "QuotaTimeoutInterceptor",
     "RequestContext",
     "ReworkStopReason",
+    "build_artifact_manifest",
     "classify_rework_stop",
+    "compute_file_sha256",
     "default_interceptor_chain",
     "default_max_rework",
     "default_scorers",
+    "defect_for_digest_mismatch",
     "next_status_after_fail",
     "run_chain",
     "run_scorers",
@@ -50,4 +65,5 @@ __all__ = [
     "score_artifact_refs",
     "score_rework_budget",
     "should_escalate",
+    "verify_artifact_digests",
 ]
