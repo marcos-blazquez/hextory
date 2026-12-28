@@ -1,5 +1,9 @@
 """Domain entities and value objects."""
 
+from src.domain.eval_export import (
+    build_eval_dataset_record,
+    export_eval_jsonl,
+)
 from src.domain.statuses import QualityResult, RoutingDecision, TravelerStatus
 from src.domain.trajectory import (
     RunTrajectory,
@@ -34,6 +38,8 @@ __all__ = [
     "TraceEntry",
     "TrajectoryEvent",
     "TravelerStatus",
+    "build_eval_dataset_record",
     "build_trajectory",
+    "export_eval_jsonl",
     "format_trajectory_text",
 ]

@@ -1,11 +1,10 @@
 # Next focus (sticky)
 
-Last pulse: **R-0101** (2026-09-25 19:15 America/Santiago) — overall **82.2** (Δ0 vs R-0100); score **FLAT**; blockers **SAME**. Scheduled weekday pulse after R-0100 land (#106).
+Last pulse: **R-0102** (2026-12-28 02:15 America/Santiago) — overall **84.1** (+1.9 vs R-0101). Landed DES-0007/0008 IMPL + U1–U5 + offline eval-export. Observability remains the active 90+ blocker.
 
 ## Active blockers (punch list)
 
-1. **Observability first-slice (aspect 8 = 74)** — MetricsPort + /metrics + Grafana JSON + TEST-OBS exist; need operated scrape/alerts and traveler-journey visibility toward 85+. AWS-SMOKE metrics scrape still deferred.
-2. **Thin Approved *workflow* SDD coverage** — **Draft DES-0007** (linear quality gate) still not dual-Approved. DES-0008 Approved is kernel vars, not workflow coverage. Draft DES-0009 (RequestGateway run bind) is inventory only.
+1. **Observability first-slice (aspect 8 = 77)** — MetricsPort + /metrics + Grafana JSON + TEST-OBS + local trajectory/eval-export exist; need operated scrape/alerts and traveler-journey visibility toward 85+. DES-0010 (#109) is still **Draft**. AWS-SMOKE metrics scrape still deferred.
 
 ## Parked / waived (not active)
 
@@ -13,38 +12,33 @@ Last pulse: **R-0101** (2026-09-25 19:15 America/Santiago) — overall **82.2** 
 
 ## Evidence landmarks
 
-- Main tip (before R-0101 land): `be90211` (R-0100 land / PR #106)
-- Product tip: `65a46c8` (unchanged; ahead_by maturity/docs/templates/smoke vs product)
-- DES Approved: 0001, 0002, 0004, 0005, 0006, **0008**; Draft: 0003, 0007, 0009, 9999
+- Main tip (before this eval-export PR): `46e9c21` (PR #116 `linear_quality_gate`)
+- DES Approved: 0001, 0002, 0004, 0005, 0006, **0007**, **0008**; Draft: 0003, 0009, 9999. DES-0010 remains Draft on open PR #109 (not on main).
 - AWS-SMOKE-001 + AWS-SMOKE-002 **SUCCEEDED** (held); NG1: CI must not `sam deploy`
-- Pytest landmark: **115 passed / 1 skipped** (box reconfirm this pulse with fresh `.venv` + langgraph/onprem/aws/dev extras); tip CI Success on `be90211` (design-gates + pytest 3.11/3.12; Actions run 36191042356); design-gates OK (9 docs; 10 manifest keys); box-local this pulse: `gh` missing / HTTPS clone + SSH push + MCP used
+- Pytest landmark this fold-in: **297 passed / 4 skipped**; design-gates OK (9 docs; 10 manifest keys)
 - Ruleset: required checks design-gates + pytest; approvals=0 waived/parked; strict up-to-date false
 
 ## Ordered next actions
 
-1. Deepen observability beyond first slice (operated scrape/alerts / traveler-journey) — aspect 8 toward 85+.
-2. Dual-review DES-0007 (or another thin workflow SDD) to **Approved** — aspects 2, 3.
-3. Optional: implement DES-0008 first-slice VariableResolverPort + TEST-VAR-* (Authorized) — aspect 4 (does not close workflow gap).
-4. Optional: dual-review DES-0009 when ready — does not substitute for workflow coverage.
-5. Optional: CoC/security for aspect 10 residual.
-6. Keep DES-0003 Draft ideation only — no product UI during pulse; out-of-tree consumers stay out of public kernel score.
-7. Continue scheduled pulses until overall ≥ 90; do not invent score lifts without new evidence.
-8. When convenient: refresh Mac Documents SoT working tree from GitHub `main`; restore `gh` auth for Actions lookups.
+1. Deepen observability beyond first slice (operated scrape/alerts / traveler-journey) — aspect 8 toward 85+. Dual-review DES-0010 before implementing JourneyPort or HTTP trace exporters.
+2. Optional: dual-review DES-0009 when ready — does not substitute for operated observability.
+3. Optional: CoC/security for aspect 10 residual.
+4. Keep DES-0003 Draft ideation only — no product UI; out-of-tree consumers stay out of public kernel score.
+5. Continue scheduled pulses until overall ≥ 90; do not invent score lifts without new evidence.
+6. When convenient: refresh Mac Documents SoT working tree from GitHub `main`.
 
 ## Capability lenses
 
 - Code-review avoidance is one capability among others; dual SDD Approve is the review-rigor signal under solo-author waiver.
-- Open graphs remain proven via GraphRegistry; Draft DES-0007 does not authorize impl.
+- Open graphs proven via GraphRegistry with `starter_factory` and `linear_quality_gate`.
 - Testing: tests/{unit,behavior,adapters}, BDD-style not Cucumber.
 
 ## Scoring discipline
 
-- Prefer GitHub `main` + authenticated `gh`/MCP (Mac when available; quote `?` for zsh). When Mac/`gh` offline, use SSH/HTTPS fetch + box local gates/pytest + Checks API. Do not score Approved set from stale Mac Documents SoT alone.
+- Prefer GitHub `main` + local gates/pytest. Do not score Approved set from a stale Documents working tree alone.
 - Docs-only tip commits and Draft inventory must not lift aspects.
-- Always separate tip CI from product CI landmark `65a46c8`.
-- Pytest skip-count changes without product commits are not aspect lifts.
-- Memory note: R-0101 overall 82.2 (Δ0) with blockers SAME — next movement needs operated OBS, Approved workflow SDDs (DES-0007), or DES-0008 IMPL/TEST.
-- notify_marcos=false for score/blocker delta vs prior (FLAT / SAME).
+- DES-0010 Draft must not lift aspect 8 into the 85+ operated-ops band.
+- `required_approving_review_count=0` stays waived; do not re-list as a blocker.
 
 ## Parked / waived (not active punch list)
 

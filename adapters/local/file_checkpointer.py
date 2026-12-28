@@ -120,6 +120,13 @@ class FileCheckpointer:
         data = json.loads(path.read_text(encoding="utf-8"))
         return DigitalTraveler.model_validate(data)
 
+    def list_ids(self) -> list[str]:
+        """Return persisted traveler ids in sorted filename order."""
+        ids: list[str] = []
+        for path in sorted(self.travelers_dir.glob("*.json")):
+            ids.append(path.stem)
+        return ids
+
     def save_raw(self, key: str, state: dict[str, Any]) -> str:
         path = self._raw_path(key)
         path.write_text(
