@@ -42,6 +42,8 @@ curl -s -X POST http://localhost:8080/runs \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"sdd_id":"DES-0002","workflow_id":"starter_factory","payload":{"force_quality":"PASS"}}'
+# DES-0007 linear quality gate (same Gatekeeper / traveler contract):
+# curl ... -d '{"sdd_id":"DES-0007","workflow_id":"linear_quality_gate","payload":{"force_quality":"PASS"}}'
 ```
 
 Expected: JSON with `"status":"shipped"` and a `traveler_id`. Then:

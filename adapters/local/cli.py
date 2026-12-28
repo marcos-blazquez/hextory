@@ -40,6 +40,7 @@ from src.domain.trajectory import build_trajectory, format_trajectory_text, traj
 from src.gateway.request_gateway import RequestGateway
 from src.graphs.registry import GraphRegistry
 from src.graphs.runtime import PureGraphRunner
+from src.graphs.linear_quality_gate import register_linear_quality_gate
 from src.graphs.starter import register_starter
 from src.policies.eval_scorers import DeterministicEval, default_scorers
 from src.policies.gate import PolicyGatekeeper
@@ -111,6 +112,9 @@ def build_gateway(
     selected_llm: LlmPort = llm if llm is not None else NullLlm()
     registry = GraphRegistry()
     register_starter(registry, sdd_id="DES-0002", llm=selected_llm, eval_port=eval_port)
+    register_linear_quality_gate(
+        registry, sdd_id="DES-0007", llm=selected_llm, eval_port=eval_port
+    )
 
     resolved_store = store_dir or default_store_dir(root)
     if checkpointer is not None:
