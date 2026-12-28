@@ -1,7 +1,18 @@
 """Outbound ports (protocols). Adapters implement these; core never imports adapters."""
 
 from src.ports.checkpointer import Checkpointer
-from src.ports.clock import Clock, SystemClock
+from src.ports.clock import Clock, Sleeper, SystemClock, SystemSleeper
+from src.ports.external_job import (
+    ExternalJobPort,
+    JobError,
+    JobHandle,
+    JobLogs,
+    JobSpec,
+    JobState,
+    JobStatus,
+    LogMode,
+    StationOutcome,
+)
 from src.ports.eval import EvalPort, EvalResult, NoOpEval
 from src.ports.gatekeeper import GateDecision, Gatekeeper
 from src.ports.graph_runner import GraphRunner
@@ -28,6 +39,7 @@ __all__ = [
     "Checkpointer",
     "Clock",
     "EnvironmentSource",
+    "ExternalJobPort",
     "EvalPort",
     "EvalResult",
     "FROZEN_METRIC_NAMES",
@@ -39,8 +51,15 @@ __all__ = [
     "IdempotencyStore",
     "InMemoryIdempotencyStore",
     "InMemoryMetrics",
+    "JobError",
+    "JobHandle",
+    "JobLogs",
+    "JobSpec",
+    "JobState",
+    "JobStatus",
     "KernelVariableResolver",
     "LlmPort",
+    "LogMode",
     "MetricsPort",
     "NoOpEval",
     "NoOpMetrics",
@@ -51,7 +70,10 @@ __all__ = [
     "SecretValue",
     "SddStatus",
     "SddStatusReader",
+    "Sleeper",
+    "StationOutcome",
     "SystemClock",
+    "SystemSleeper",
     "UuidGenerator",
     "VariableResolverPort",
 ]
