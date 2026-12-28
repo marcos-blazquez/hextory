@@ -292,11 +292,11 @@ Reviewers must check each item. Architecture-critical items require **human** si
 
 | REQ ID | Description | DES IDs | TEST IDs | IMPL notes (post-approval) |
 |---|---|---|---|---|
-| REQ-0011 | Open-ended graph/registry | DES-0002-C, DES-0007-A | TEST-LQG-01 | |
-| REQ-0012 | DigitalTraveler unchanged | DES-0002-G, DES-0007 | TEST-LQG-03/04 | |
-| REQ-0013 | Gateway + Gatekeeper | DES-0002-I, DES-0007-E | TEST-LQG-02 | |
-| REQ-0014 | Quality outcomes (escalation variant) | DES-0007-B/D | TEST-LQG-04 | |
-| REQ-0019 (proposed) | Second concrete workflow beyond starter | DES-0007 | TEST-LQG-01…05 | |
+| REQ-0011 | Open-ended graph/registry | DES-0002-C, DES-0007-A | TEST-LQG-01 | `src/graphs/linear_quality_gate.py` registered beside `starter_factory` |
+| REQ-0012 | DigitalTraveler unchanged | DES-0002-G, DES-0007 | TEST-LQG-03/04 | traveler schema unchanged |
+| REQ-0013 | Gateway + Gatekeeper | DES-0002-I, DES-0007-E | TEST-LQG-02 | Gatekeeper still keys off request `sdd_id` |
+| REQ-0014 | Quality outcomes (escalation variant) | DES-0007-B/D | TEST-LQG-04 | `max_rework=0`; no FAIL→rework edge |
+| REQ-0019 (proposed) | Second concrete workflow beyond starter | DES-0007 | TEST-LQG-01…05 | first slice in tree |
 
 IDs must remain stable once Approved. New work gets new IDs; do not reuse.
 
@@ -317,7 +317,7 @@ All of the following must be true:
 
 **Only when every box is checked may agents generate implementation for this workflow.**
 
-**Current state:** Status is **Approved** — §13 is **green**. First-slice `linear_quality_gate` implementation is authorized (separate follow-up PR).
+**Current state:** Status is **Approved** — §13 is **green**. First-slice `linear_quality_gate` implementation is in tree (`src/graphs/linear_quality_gate.py` + TEST-LQG-*).
 
 ---
 

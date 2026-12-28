@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from src.domain.statuses import QualityResult, RoutingDecision, TravelerStatus
 from src.domain.traveler import DEFAULT_MAX_REWORK, DigitalTraveler
-from src.graphs.registry import GraphRegistry
+from src.graphs.registry import GraphRegistry, WorkflowDefinition
 from src.graphs.runtime import PureGraphRunner
 from src.policies.interceptors import (
     IdempotencyInterceptor,
@@ -156,6 +156,21 @@ class RequestGateway:
             return self._checkpointer.load(traveler_id)
         return None
 
+    def _resolve_max_rework(
+        self,
+        requested: Optional[int],
+        definition: Optional[WorkflowDefinition] = None,
+    ) -> int:
+        """Honor explicit max_rework including 0; else workflow policy; else default.
+
+        ``max_rework or DEFAULT`` treated 0 as missing (DES-0007 A-1). Use ``is None``.
+        """
+        if requested is not None:
+            return requested
+        if definition is not None and definition.max_rework is not None:
+            return definition.max_rework
+        return DEFAULT_MAX_REWORK
+
     def _deny_reason_from(self, traveler: DigitalTraveler) -> str:
         for ev in reversed(traveler.routing_history):
             if ev.decision == RoutingDecision.DENY:
@@ -243,7 +258,7 @@ class RequestGateway:
                 status=TravelerStatus.DENIED,
                 payload=ctx.payload,
                 idempotency_key=idempotency_key,
-                max_rework=max_rework or DEFAULT_MAX_REWORK,
+                max_rework=self._resolve_max_rework(max_rework),
                 created_at=now,
                 updated_at=now,
             )
@@ -276,7 +291,7 @@ class RequestGateway:
                 status=TravelerStatus.DENIED,
                 payload=ctx.payload,
                 idempotency_key=idempotency_key,
-                max_rework=max_rework or DEFAULT_MAX_REWORK,
+                max_rework=self._resolve_max_rework(max_rework),
                 created_at=now,
                 updated_at=now,
             )
@@ -316,7 +331,7 @@ class RequestGateway:
                     RESOLVE_ERROR_PAYLOAD_KEY: resolve_error.to_dict(),
                 },
                 idempotency_key=idempotency_key,
-                max_rework=max_rework or DEFAULT_MAX_REWORK,
+                max_rework=self._resolve_max_rework(max_rework),
                 created_at=now,
                 updated_at=now,
             )
@@ -344,7 +359,7 @@ class RequestGateway:
             status=TravelerStatus.ACCEPTED,
             payload=ctx.payload,
             idempotency_key=idempotency_key,
-            max_rework=max_rework or DEFAULT_MAX_REWORK,
+            max_rework=self._resolve_max_rework(max_rework, definition),
             created_at=now,
             updated_at=now,
         )

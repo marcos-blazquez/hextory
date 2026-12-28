@@ -17,6 +17,7 @@ from adapters.local.sdd_status_reader import LocalSddStatusReader
 from src.gateway.request_gateway import RequestGateway
 from src.graphs.registry import GraphRegistry
 from src.graphs.runtime import PureGraphRunner
+from src.graphs.linear_quality_gate import register_linear_quality_gate
 from src.graphs.starter import register_starter
 from src.policies.gate import PolicyGatekeeper
 from src.ports.checkpointer import Checkpointer
@@ -66,6 +67,7 @@ def build_gateway(
 
     registry = GraphRegistry()
     register_starter(registry, sdd_id="DES-0002", llm=selected_llm)
+    register_linear_quality_gate(registry, sdd_id="DES-0007", llm=selected_llm)
 
     dsn = database_url or os.environ.get("HEXTORY_DATABASE_URL", "").strip() or None
 

@@ -36,6 +36,8 @@ class WorkflowDefinition:
     terminal_statuses: frozenset[str] = field(
         default_factory=lambda: frozenset({"shipped", "escalated", "denied"})
     )
+    # Per-workflow override (DES-0002-H / DES-0007-D). None → gateway default.
+    max_rework: Optional[int] = None
 
     def register_node(self, node_id: str, fn: NodeFn) -> None:
         self.nodes[node_id] = fn
