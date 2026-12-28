@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -27,8 +28,9 @@ from adapters.onprem.app import create_app, traveler_summary
 from adapters.onprem.auth import mint_token
 from adapters.onprem.postgres_checkpointer import PostgresCheckpointer, SCHEMA_SQL
 from adapters.onprem.wiring import build_gateway as build_onprem_gateway
-from src.domain.statuses import TravelerStatus
-from src.domain.traveler import DigitalTraveler
+from src.domain.statuses import QualityResult, TravelerStatus
+from src.domain.traveler import ArtifactRef, DefectReport, DigitalTraveler, QualityReport
+from src.ports.eval import EvalResult, artifact_ref_for_eval
 from src.ports.idempotency import InMemoryIdempotencyStore
 
 
@@ -463,6 +465,219 @@ def test_onp_traveler_summary_shape_stable():
         "status",
         "sdd_id",
         "workflow_id",
+        "rework_count",
+        "max_rework",
+        "checkpoint_ref",
         "routing_history",
         "denied",
+        "reason",
+        "payload",
+        "artifact_refs",
+        "quality_reports",
     }
+    assert summary["artifact_refs"] == []
+    assert summary["quality_reports"] == []
+
+
+_EXISTING_SUMMARY_KEYS = {
+    "traveler_id",
+    "status",
+    "sdd_id",
+    "workflow_id",
+    "rework_count",
+    "max_rework",
+    "checkpoint_ref",
+    "denied",
+    "reason",
+    "routing_history",
+    "payload",
+}
+
+
+def _assert_existing_summary_keys(body: dict[str, Any]) -> None:
+    assert _EXISTING_SUMMARY_KEYS <= set(body)
+    assert isinstance(body["routing_history"], list)
+    assert isinstance(body["payload"], dict)
+    assert "artifact_refs" in body
+    assert "quality_reports" in body
+    assert isinstance(body["artifact_refs"], list)
+    assert isinstance(body["quality_reports"], list)
+
+
+def test_onp_http_pass_run_exposes_manifest_and_quality_reports(
+    client: TestClient, auth_header: dict[str, str]
+):
+    """POST /runs and GET /runs/{id} include artifact_refs and quality_reports."""
+    create = client.post(
+        "/runs",
+        headers=auth_header,
+        json={
+            "sdd_id": "DES-0002",
+            "workflow_id": "starter_factory",
+            "payload": {"force_quality": "PASS"},
+        },
+    )
+    assert create.status_code == 200, create.text
+    body = create.json()
+    _assert_existing_summary_keys(body)
+    kinds = [a["kind"] for a in body["artifact_refs"]]
+    assert "manifest" in kinds
+    assert body["quality_reports"]
+    assert body["quality_reports"][-1]["result"] == "PASS"
+
+    status_resp = client.get(f"/runs/{body['traveler_id']}", headers=auth_header)
+    assert status_resp.status_code == 200
+    got = status_resp.json()
+    _assert_existing_summary_keys(got)
+    assert [a["kind"] for a in got["artifact_refs"]] == kinds
+    assert got["quality_reports"] == body["quality_reports"]
+
+
+def test_onp_http_fail_run_exposes_rework_stop_reason(
+    client: TestClient, auth_header: dict[str, str]
+):
+    """FAIL/ESCALATED HTTP summaries include rework_stop_reason in defect details."""
+    create = client.post(
+        "/runs",
+        headers=auth_header,
+        json={
+            "sdd_id": "DES-0002",
+            "workflow_id": "starter_factory",
+            "payload": {"force_quality": "FAIL"},
+        },
+    )
+    assert create.status_code == 200, create.text
+    body = create.json()
+    _assert_existing_summary_keys(body)
+    assert body["status"] == "escalated"
+    fail_reports = [r for r in body["quality_reports"] if r["result"] == "FAIL"]
+    assert fail_reports
+    details = fail_reports[-1]["defect"]["details"]
+    assert "rework_stop_reason=" in details
+
+    status_resp = client.get(f"/runs/{body['traveler_id']}", headers=auth_header)
+    assert status_resp.status_code == 200
+    got = status_resp.json()
+    _assert_existing_summary_keys(got)
+    got_fail = [r for r in got["quality_reports"] if r["result"] == "FAIL"]
+    assert "rework_stop_reason=" in got_fail[-1]["defect"]["details"]
+
+
+def test_onp_http_denied_run_returns_empty_artifact_and_quality_lists(
+    client: TestClient, auth_header: dict[str, str]
+):
+    resp = client.post(
+        "/runs",
+        headers=auth_header,
+        json={"sdd_id": "DES-9999", "workflow_id": "starter_factory", "payload": {}},
+    )
+    assert resp.status_code == 403
+    body = resp.json()
+    _assert_existing_summary_keys(body)
+    assert body["artifact_refs"] == []
+    assert body["quality_reports"] == []
+
+
+def test_onp_get_run_exposes_eval_score_and_manifest(
+    jwt_secret: str,
+):
+    """GET /runs/{id} returns eval_score and manifest artifact refs when present."""
+    gateway, cp = build_onprem_gateway(root=REPO, use_memory=True)
+    traveler = DigitalTraveler(
+        traveler_id="trv_onp_eval",
+        workflow_id="starter_factory",
+        sdd_id="DES-0002",
+        status=TravelerStatus.SHIPPED,
+        artifact_refs=[
+            artifact_ref_for_eval(
+                "trv_onp_eval",
+                EvalResult(
+                    scorer="acceptance_criteria",
+                    score=1.0,
+                    threshold=1.0,
+                    passed=True,
+                    details={"note": "ok"},
+                ),
+            ),
+            ArtifactRef(
+                kind="manifest",
+                uri="memory://manifests/trv_onp_eval/artifact-manifest.json",
+                digest="abc123",
+            ),
+            ArtifactRef(kind="handoff", uri="memory://handoff/trv_onp_eval"),
+        ],
+        quality_reports=[
+            QualityReport(
+                report_id="qr_pass",
+                at=datetime.now(timezone.utc),
+                result=QualityResult.PASS,
+            )
+        ],
+    )
+    cp.save(traveler.traveler_id, traveler)
+    client = TestClient(create_app(gateway=gateway))
+    headers = {"Authorization": f"Bearer {mint_token(secret=jwt_secret)}"}
+    resp = client.get(f"/runs/{traveler.traveler_id}", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    _assert_existing_summary_keys(body)
+    kinds = [a["kind"] for a in body["artifact_refs"]]
+    assert "eval_score" in kinds
+    assert "manifest" in kinds
+    assert "handoff" in kinds
+    eval_ref = next(a for a in body["artifact_refs"] if a["kind"] == "eval_score")
+    digest = json.loads(eval_ref["digest"])
+    assert digest["scorer"] == "acceptance_criteria"
+    assert digest["passed"] is True
+
+
+def test_onp_traveler_summary_redacts_secret_keys_in_artifacts_and_quality():
+    secret_api = "live-api-key-VALUE-999"
+    secret_password = "pw-secret-VALUE-777"
+    traveler = DigitalTraveler(
+        traveler_id="trv_onp_secret",
+        workflow_id="starter_factory",
+        sdd_id="DES-0002",
+        status=TravelerStatus.ESCALATED,
+        artifact_refs=[
+            artifact_ref_for_eval(
+                "trv_onp_secret",
+                EvalResult(
+                    scorer="acceptance_criteria",
+                    score=0.0,
+                    threshold=1.0,
+                    passed=False,
+                    details={"api_key": secret_api, "note": "visible"},
+                ),
+            )
+        ],
+        quality_reports=[
+            QualityReport(
+                report_id="qr_fail",
+                at=datetime.now(timezone.utc),
+                result=QualityResult.FAIL,
+                defect=DefectReport(
+                    code="QUALITY_FAIL",
+                    summary="forced fail",
+                    details=json.dumps(
+                        {
+                            "password": secret_password,
+                            "rework_stop_reason": "exhausted",
+                            "note": "visible",
+                        }
+                    ),
+                ),
+            )
+        ],
+    )
+    summary = traveler_summary(traveler)
+    blob = json.dumps(summary)
+    assert secret_api not in blob
+    assert secret_password not in blob
+    digest = json.loads(summary["artifact_refs"][0]["digest"])
+    assert digest["details"]["api_key"] == "***"
+    assert digest["details"]["note"] == "visible"
+    details = json.loads(summary["quality_reports"][0]["defect"]["details"])
+    assert details["password"] == "***"
+    assert details["note"] == "visible"
+    assert details["rework_stop_reason"] == "exhausted"

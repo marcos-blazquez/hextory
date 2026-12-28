@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from adapters.onprem.auth import AuthPrincipal, require_jwt
 from adapters.onprem.prometheus_metrics import PrometheusMetrics
 from adapters.onprem.wiring import build_gateway
-from src.domain.traveler import DigitalTraveler
+from adapters.traveler_summary import traveler_summary
 from src.gateway.request_gateway import RequestGateway, RunResult
 from src.ports.metrics import MetricsPort
 
@@ -29,37 +29,6 @@ class RunRequestBody(BaseModel):
     workflow_id: str = "starter_factory"
     payload: dict[str, Any] = Field(default_factory=dict)
     idempotency_key: Optional[str] = None
-
-
-def traveler_summary(traveler: DigitalTraveler, *, denied: bool = False, reason: str = "") -> dict[str, Any]:
-    """JSON shape aligned with local CLI traveler fields (parity)."""
-    deny_reason = reason
-    if not deny_reason and traveler.status.value == "denied":
-        for ev in reversed(traveler.routing_history):
-            if ev.decision.value == "deny":
-                deny_reason = ev.notes
-                break
-    return {
-        "traveler_id": traveler.traveler_id,
-        "status": traveler.status.value,
-        "sdd_id": traveler.sdd_id,
-        "workflow_id": traveler.workflow_id,
-        "rework_count": traveler.rework_count,
-        "max_rework": traveler.max_rework,
-        "checkpoint_ref": traveler.checkpoint_ref,
-        "denied": denied or traveler.status.value == "denied",
-        "reason": deny_reason,
-        "routing_history": [
-            {
-                "seq": e.seq,
-                "node_id": e.node_id,
-                "decision": e.decision.value,
-                "notes": e.notes,
-            }
-            for e in traveler.routing_history
-        ],
-        "payload": traveler.payload,
-    }
 
 
 def _result_response(result: RunResult) -> dict[str, Any]:
