@@ -20,6 +20,9 @@ Eval: ``--eval`` wires the default deterministic scorers into quality and prints
 
 Trajectory: ``hextory trajectory <traveler_id>`` is a read-only export of the
 persisted traveler timeline (routing, quality, artifacts, eval scores, audit).
+
+Eval export: ``hextory eval-export`` writes offline JSONL dataset records from
+persisted travelers (generic / LangSmith / Langfuse import shapes).
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ from adapters.local.file_idempotency import FileIdempotencyStore
 from adapters.local.memory_checkpointer import MemoryCheckpointer
 from adapters.local.metrics_dump import dump_metrics
 from adapters.local.sdd_status_reader import LocalSddStatusReader
+from src.domain.eval_export import export_eval_jsonl
 from src.domain.trajectory import build_trajectory, format_trajectory_text, trajectory_json
 from src.gateway.request_gateway import RequestGateway
 from src.graphs.registry import GraphRegistry
@@ -289,6 +293,60 @@ def cmd_trajectory(args: argparse.Namespace) -> int:
     return 0
 
 
+def _list_traveler_ids(checkpointer: Checkpointer) -> list[str]:
+    lister = getattr(checkpointer, "list_ids", None)
+    if callable(lister):
+        return [str(item) for item in lister()]
+    return []
+
+
+def cmd_eval_export(args: argparse.Namespace) -> int:
+    """Read-only JSONL eval-dataset export over the local checkpointer."""
+    root = _repo_root()
+    traveler_ids = list(getattr(args, "traveler_ids", None) or [])
+    export_all = bool(getattr(args, "all", False))
+    if export_all and traveler_ids:
+        print("eval-export: pass traveler ids or --all, not both", file=sys.stderr)
+        return 2
+    if not export_all and not traveler_ids:
+        print(
+            "eval-export: specify one or more traveler ids, or --all",
+            file=sys.stderr,
+        )
+        return 2
+
+    checkpointer = _checkpointer_from_args(args, root)
+    if export_all:
+        traveler_ids = _list_traveler_ids(checkpointer)
+
+    travelers = []
+    missing: list[str] = []
+    for traveler_id in traveler_ids:
+        traveler = checkpointer.load(traveler_id)
+        if traveler is None:
+            missing.append(traveler_id)
+            continue
+        travelers.append(traveler)
+    if missing:
+        store = _store_dir_from_args(args, root)
+        for traveler_id in missing:
+            print(f"traveler not found: {traveler_id}", file=sys.stderr)
+        print(
+            f"hint: expected file under {store / 'travelers'}",
+            file=sys.stderr,
+        )
+        return 1
+
+    preset = (getattr(args, "preset", None) or "generic").strip().lower()
+    rendered = export_eval_jsonl(travelers, preset=preset)
+    output = getattr(args, "output", None)
+    if output:
+        Path(output).write_text(rendered, encoding="utf-8")
+    else:
+        sys.stdout.write(rendered)
+    return 0
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     root = _repo_root()
     # Optional override: load a snapshot JSON (still supported for ad-hoc dumps).
@@ -432,6 +490,48 @@ def build_parser() -> argparse.ArgumentParser:
         help="Use MemoryCheckpointer (empty unless same process)",
     )
     tr_p.set_defaults(func=cmd_trajectory)
+
+    ex_p = sub.add_parser(
+        "eval-export",
+        help="Export persisted runs as offline JSONL eval datasets",
+    )
+    ex_p.add_argument(
+        "traveler_ids",
+        nargs="*",
+        help="Traveler ids to export (omit when using --all)",
+    )
+    ex_p.add_argument(
+        "--all",
+        action="store_true",
+        help="Export every persisted traveler in the local store",
+    )
+    ex_p.add_argument(
+        "--preset",
+        choices=["generic", "langsmith", "langfuse"],
+        default="generic",
+        help="Dataset shape: generic (default), langsmith, or langfuse",
+    )
+    ex_p.add_argument(
+        "--output",
+        default=None,
+        help="Write JSONL to this path instead of stdout",
+    )
+    ex_p.add_argument(
+        "--store-dir",
+        default=None,
+        help=f"FileCheckpointer root (default: <repo>/{DEFAULT_STORE_DIRNAME})",
+    )
+    ex_p.add_argument(
+        "--state-dir",
+        default=None,
+        help="Alias for --store-dir (local checkpointer root)",
+    )
+    ex_p.add_argument(
+        "--memory",
+        action="store_true",
+        help="Use MemoryCheckpointer (empty unless same process)",
+    )
+    ex_p.set_defaults(func=cmd_eval_export)
 
     return parser
 

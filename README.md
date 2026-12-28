@@ -135,6 +135,13 @@ python -m adapters.local.cli trajectory trv_… --format text --store-dir /tmp/h
 python -m adapters.local.cli trajectory trv_… --format json --output /tmp/traj.json --store-dir /tmp/hextory-store
 ```
 
+Offline eval-dataset export (JSONL) from the same store. Presets: `generic` (canonical Hextory record), `langsmith`, and `langfuse`. Secret-looking payload keys are redacted. No network calls.
+
+```bash
+python -m adapters.local.cli eval-export trv_… --preset langsmith --store-dir /tmp/hextory-store
+python -m adapters.local.cli eval-export --all --preset langfuse --output /tmp/eval.jsonl --store-dir /tmp/hextory-store
+```
+
 `checkpoint_ref` is a `file://…` URI. Cross-process status no longer needs `--from-json`:
 
 ```bash

@@ -125,6 +125,16 @@ def _secret_texts(*blobs: Any) -> list[str]:
     return unique
 
 
+def secret_texts(*blobs: Any) -> list[str]:
+    """Public alias: unique secret leaf strings found under secret-looking keys."""
+    return _secret_texts(*blobs)
+
+
+def scrub_secret_values(value: Any, secrets: Sequence[str]) -> Any:
+    """Replace known secret strings inside ``value`` (keys already redacted or not)."""
+    return _scrub_value(value, secrets)
+
+
 def scrub_text(text: str, secrets: Sequence[str]) -> str:
     if not text:
         return text
