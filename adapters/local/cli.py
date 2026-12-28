@@ -23,6 +23,11 @@ persisted traveler timeline (routing, quality, artifacts, eval scores, audit).
 
 Eval export: ``hextory eval-export`` writes offline JSONL dataset records from
 persisted travelers (generic / LangSmith / Langfuse import shapes).
+
+OTLP export: ``hextory otlp-export <traveler_id>`` encodes a redacted run
+trajectory as OTLP/HTTP JSON or protobuf. ``--dry-run`` prints the payload
+without a network call. ``hextory run --otlp-export`` is an opt-in post-run
+hook; export failures never change the run exit code (SafeMetrics posture).
 """
 
 from __future__ import annotations
@@ -39,6 +44,14 @@ from adapters.local.file_idempotency import FileIdempotencyStore
 from adapters.local.memory_checkpointer import MemoryCheckpointer
 from adapters.local.metrics_dump import dump_metrics
 from adapters.local.sdd_status_reader import LocalSddStatusReader
+from adapters.observability.otlp_exporter import (
+    OtlpExportError,
+    encode_otlp_json,
+    export_traveler,
+    public_headers,
+    resolve_export_config,
+    safe_export_traveler,
+)
 from src.domain.eval_export import export_eval_jsonl
 from src.domain.trajectory import build_trajectory, format_trajectory_text, trajectory_json
 from src.gateway.request_gateway import RequestGateway
@@ -254,7 +267,31 @@ def cmd_run(args: argparse.Namespace) -> int:
     _print_traveler_summary(result.traveler, denied=result.denied, reason=result.reason)
     if metrics is not None:
         dump_metrics(metrics, dest=getattr(args, "metrics_file", None) or None)
+    if getattr(args, "otlp_export", False):
+        _post_run_otlp_export(result.traveler, args)
     return 1 if result.denied else 0
+
+
+def _post_run_otlp_export(traveler: Any, args: argparse.Namespace) -> None:
+    """Opt-in post-run OTLP hook. Failures are logged and never fail the run."""
+    preset = (getattr(args, "otlp_preset", None) or "generic").strip().lower()
+    fmt = getattr(args, "otlp_format", None)
+    endpoint = getattr(args, "otlp_endpoint", None)
+    result = safe_export_traveler(
+        traveler,
+        preset=preset,
+        format=fmt,
+        endpoint=endpoint,
+        dry_run=False,
+    )
+    if result is None:
+        print("otlp-export warning: post-run export failed (run unaffected)", file=sys.stderr)
+        return
+    print(
+        f"otlp-export ok preset={result.preset} format={result.format} "
+        f"status={result.status_code}",
+        file=sys.stderr,
+    )
 
 
 def _checkpointer_from_args(args: argparse.Namespace, root: Path) -> Checkpointer:
@@ -435,6 +472,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable default deterministic eval scorers and print eval_score results",
     )
+    run_p.add_argument(
+        "--otlp-export",
+        action="store_true",
+        help="After the run, export an OTLP/HTTP trace (failures never fail the run)",
+    )
+    run_p.add_argument(
+        "--otlp-preset",
+        choices=["generic", "langsmith", "langfuse"],
+        default="generic",
+        help="OTLP vendor preset used with --otlp-export",
+    )
+    run_p.add_argument(
+        "--otlp-format",
+        choices=["json", "protobuf"],
+        default=None,
+        help="OTLP wire format used with --otlp-export",
+    )
+    run_p.add_argument(
+        "--otlp-endpoint",
+        default=None,
+        help="OTLP traces URL used with --otlp-export",
+    )
     run_p.set_defaults(func=cmd_run)
 
     st_p = sub.add_parser("status", help="Show traveler status / routing tail")
@@ -533,7 +592,112 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ex_p.set_defaults(func=cmd_eval_export)
 
+    otlp_p = sub.add_parser(
+        "otlp-export",
+        help="Export a persisted run as an OTLP/HTTP trace (JSON or protobuf)",
+    )
+    otlp_p.add_argument("traveler_id", help="Traveler id to export")
+    otlp_p.add_argument(
+        "--preset",
+        choices=["generic", "langsmith", "langfuse"],
+        default="generic",
+        help="Vendor preset: generic (default), langsmith, or langfuse",
+    )
+    otlp_p.add_argument(
+        "--format",
+        choices=["json", "protobuf"],
+        default=None,
+        help="Wire format (default: protobuf for langsmith, json otherwise)",
+    )
+    otlp_p.add_argument(
+        "--endpoint",
+        default=None,
+        help="OTLP traces URL (overrides OTEL_EXPORTER_OTLP_TRACES_ENDPOINT)",
+    )
+    otlp_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print and validate the payload without sending it",
+    )
+    otlp_p.add_argument(
+        "--store-dir",
+        default=None,
+        help=f"FileCheckpointer root (default: <repo>/{DEFAULT_STORE_DIRNAME})",
+    )
+    otlp_p.add_argument(
+        "--state-dir",
+        default=None,
+        help="Alias for --store-dir (local checkpointer root)",
+    )
+    otlp_p.add_argument(
+        "--memory",
+        action="store_true",
+        help="Use MemoryCheckpointer (empty unless same process)",
+    )
+    otlp_p.set_defaults(func=cmd_otlp_export)
+
     return parser
+
+
+def cmd_otlp_export(args: argparse.Namespace) -> int:
+    """Read-only OTLP/HTTP export over the local checkpointer."""
+    root = _repo_root()
+    traveler_id = args.traveler_id
+    checkpointer = _checkpointer_from_args(args, root)
+    traveler = checkpointer.load(traveler_id)
+    if traveler is None:
+        print(f"traveler not found: {traveler_id}", file=sys.stderr)
+        store = _store_dir_from_args(args, root)
+        print(
+            f"hint: expected file under {store / 'travelers'}",
+            file=sys.stderr,
+        )
+        return 1
+
+    preset = (getattr(args, "preset", None) or "generic").strip().lower()
+    fmt = getattr(args, "format", None)
+    endpoint = getattr(args, "endpoint", None)
+    dry_run = bool(getattr(args, "dry_run", False))
+    try:
+        result = export_traveler(
+            traveler,
+            preset=preset,
+            format=fmt,
+            endpoint=endpoint,
+            dry_run=dry_run,
+        )
+    except OtlpExportError as exc:
+        print(f"otlp-export failed: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001 — CLI reports unexpected encode/send errors
+        print(f"otlp-export failed: {exc}", file=sys.stderr)
+        return 1
+
+    if dry_run:
+        config = resolve_export_config(
+            preset=preset,
+            format=fmt,
+            endpoint=endpoint,
+            require_endpoint=False,
+        )
+        header = {
+            "dry_run": True,
+            "preset": result.preset,
+            "format": result.format,
+            "endpoint": result.endpoint,
+            "content_type": result.content_type,
+            "payload_bytes": len(result.payload),
+            "headers": public_headers(config.headers),
+        }
+        sys.stdout.write(json.dumps(header, sort_keys=True) + "\n")
+        sys.stdout.write(encode_otlp_json(result.request).decode("utf-8") + "\n")
+        return 0
+
+    print(
+        f"otlp-export ok traveler_id={traveler_id} preset={result.preset} "
+        f"format={result.format} status={result.status_code}"
+    )
+    return 0
 
 
 def main(argv: Optional[list[str]] = None) -> int:

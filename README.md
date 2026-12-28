@@ -142,6 +142,14 @@ python -m adapters.local.cli eval-export trv_… --preset langsmith --store-dir 
 python -m adapters.local.cli eval-export --all --preset langfuse --output /tmp/eval.jsonl --store-dir /tmp/hextory-store
 ```
 
+Opt-in OTLP/HTTP trace export (stdlib only; JSON or protobuf). `--dry-run` prints the redacted payload and does not send. Live export uses vendor presets (`generic`, `langsmith`, `langfuse`) and never adds core runtime dependencies. `hextory run --otlp-export` is best-effort: export failures do not change the run exit code.
+
+```bash
+python -m adapters.local.cli otlp-export trv_… --preset generic --format json --endpoint http://127.0.0.1:4318/v1/traces --dry-run --store-dir /tmp/hextory-store
+python -m adapters.local.cli otlp-export trv_… --preset langsmith --store-dir /tmp/hextory-store
+python -m adapters.local.cli run --sdd DES-0002 --force-quality PASS --otlp-export --otlp-preset generic --otlp-endpoint http://127.0.0.1:4318/v1/traces --store-dir /tmp/hextory-store
+```
+
 `checkpoint_ref` is a `file://…` URI. Cross-process status no longer needs `--from-json`:
 
 ```bash
