@@ -62,15 +62,72 @@
           "refId": "B"
         }
       ]
+    },
+    {
+      "id": 5,
+      "title": "Travelers in flight",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "hextory_travelers_inflight",
+          "legendFormat": "{{workflow_id}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Oldest in-flight age",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "hextory_traveler_oldest_inflight_age_seconds",
+          "legendFormat": "{{workflow_id}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Station duration p95",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, station) (rate(hextory_station_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{station}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Run error rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [
+        {
+          "expr": "rate(hextory_run_errors_total[5m])",
+          "legendFormat": "{{kind}}",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(hextory_run_duration_seconds_bucket[5m])))",
+          "legendFormat": "run_duration_p95",
+          "refId": "B"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
-  "tags": ["hextory", "des-0006", "factory-observability"],
+  "tags": ["hextory", "des-0006", "des-0010", "factory-observability"],
   "templating": { "list": [] },
   "time": { "from": "now-6h", "to": "now" },
   "timezone": "browser",
   "title": "Hextory factory observability (DES-0006)",
   "uid": "hextory-des-0006-factory-obs",
-  "version": 1,
-  "description": "Minimal operator view for DES-0006 frozen metrics scraped from adapters/onprem GET /metrics. Metric names: hextory_gate_denials_total, hextory_runs_accepted_total, hextory_runs_terminal_total, hextory_quality_fail_total, hextory_rework_total."
+  "version": 2,
+  "description": "Operator view for DES-0006 / DES-0010 metrics scraped from adapters/onprem GET /metrics. Metric names: hextory_gate_denials_total, hextory_runs_accepted_total, hextory_runs_terminal_total, hextory_quality_fail_total, hextory_rework_total, hextory_run_duration_seconds, hextory_station_duration_seconds, hextory_run_errors_total, hextory_travelers_inflight, hextory_traveler_oldest_inflight_age_seconds."
 }

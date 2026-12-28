@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Protocol
 
+from src.policies.correlation import is_valid_correlation_id
 from src.ports.clock import Clock, SystemClock
 from src.ports.gatekeeper import GateDecision, Gatekeeper
 from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
@@ -37,6 +38,8 @@ class RequestContext:
     log: list[str] = field(default_factory=list)
     # Set by IdempotencyInterceptor when a prior result exists for the key.
     replay_traveler_id: Optional[str] = None
+    # Optional inbound correlation id (HTTP header / CLI / Lambda event).
+    inbound_correlation_id: Optional[str] = None
 
 
 class Interceptor(Protocol):
@@ -54,6 +57,31 @@ class LoggingInterceptor:
             f"logging: workflow={ctx.workflow_id} sdd={ctx.sdd_id}"
         )
         ctx.metadata["logged"] = True
+        return ctx
+
+
+class CorrelationInterceptor:
+    """Validate inbound correlation id; never log a rejected raw value."""
+
+    name = "correlation"
+
+    def process(self, ctx: RequestContext) -> RequestContext:
+        inbound = ctx.inbound_correlation_id
+        if inbound is None or (isinstance(inbound, str) and inbound.strip() == ""):
+            ctx.metadata["correlation_inbound"] = None
+            ctx.log.append("correlation: absent")
+            return ctx
+        text = inbound.strip() if isinstance(inbound, str) else ""
+        if is_valid_correlation_id(text):
+            ctx.inbound_correlation_id = text
+            ctx.metadata["correlation_inbound"] = text
+            ctx.log.append("correlation: accepted inbound")
+            return ctx
+        # Drop the raw invalid value so later log lines cannot echo it.
+        ctx.inbound_correlation_id = None
+        ctx.metadata["correlation_inbound"] = None
+        ctx.metadata["correlation_id_rejected"] = True
+        ctx.log.append("correlation: rejected inbound")
         return ctx
 
 
@@ -170,6 +198,7 @@ def default_interceptor_chain(
     store = idempotency_store or InMemoryIdempotencyStore()
     return [
         LoggingInterceptor(),
+        CorrelationInterceptor(),
         IdempotencyInterceptor(store),
         quota or QuotaTimeoutInterceptor(),
         DesignDocGateInterceptor(gatekeeper),

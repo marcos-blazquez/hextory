@@ -161,6 +161,11 @@ Record outcome in [`docs/maturity/evidence/AWS-SMOKE-001.md`](../../docs/maturit
 
 ## Metrics (optional)
 
-Handlers accept an optional `MetricsPort` via `build_handler_context(metrics=…)`
-(DES-0006). First AWS slice does not require a Prometheus scrape endpoint;
-authorized smoke defers metrics scrape.
+Handlers accept an optional `MetricsPort` via `build_handler_context(metrics=…)`.
+Default remains no-op. Set `HEXTORY_METRICS=emf` to emit CloudWatch Embedded
+Metric Format JSON (namespace `Hextory`) plus journey JSON lines on stdout
+(DES-0010). CI proves the EMF shape with format tests; it does not deploy.
+
+Manual opt-in smoke **AWS-SMOKE-003**: after an authorized `hextory-*` stack is
+running, execute a run with `HEXTORY_METRICS=emf`, confirm CloudWatch namespace
+`Hextory` and a Logs Insights query by `correlation_id`. Never from CI.

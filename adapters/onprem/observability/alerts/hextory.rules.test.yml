@@ -1,0 +1,145 @@
+# promtool unit tests for adapters/onprem/observability/alerts/hextory.rules.yml
+# Each alert has a firing case and a healthy (quiet) case (TEST-OOB-10).
+
+rule_files:
+  - hextory.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # --- HextoryGateFailureRate ---
+  - interval: 1m
+    input_series:
+      - series: 'hextory_gate_denials_total{workflow_id="starter_factory"}'
+        values: "0+10x40"
+      - series: 'hextory_runs_accepted_total{workflow_id="starter_factory"}'
+        values: "0+1x40"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HextoryGateFailureRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              workflow_id: starter_factory
+            exp_annotations:
+              summary: "Gate-failure rate above 50% for starter_factory"
+              runbook: "Inspect Gatekeeper denials and SDD approval status; confirm callers send Approved sdd_id values."
+
+  - interval: 1m
+    input_series:
+      - series: 'hextory_gate_denials_total{workflow_id="starter_factory"}'
+        values: "0+0x40"
+      - series: 'hextory_runs_accepted_total{workflow_id="starter_factory"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HextoryGateFailureRate
+        exp_alerts: []
+
+  # --- HextoryQualityFailRate ---
+  - interval: 1m
+    input_series:
+      - series: 'hextory_quality_fail_total{workflow_id="starter_factory"}'
+        values: "0+10x50"
+      - series: 'hextory_runs_accepted_total{workflow_id="starter_factory"}'
+        values: "0+1x50"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: HextoryQualityFailRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              workflow_id: starter_factory
+            exp_annotations:
+              summary: "Quality-fail rate above 30%"
+              runbook: "Inspect quality FAIL travelers and rework loops; check station inputs and eval scorers."
+
+  - interval: 1m
+    input_series:
+      - series: 'hextory_quality_fail_total{workflow_id="starter_factory"}'
+        values: "0+0x50"
+      - series: 'hextory_runs_accepted_total{workflow_id="starter_factory"}'
+        values: "0+10x50"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: HextoryQualityFailRate
+        exp_alerts: []
+
+  # --- HextoryTravelerStuck ---
+  - interval: 1m
+    input_series:
+      - series: 'hextory_traveler_oldest_inflight_age_seconds{workflow_id="starter_factory"}'
+        values: "1200+0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HextoryTravelerStuck
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              workflow_id: starter_factory
+            exp_annotations:
+              summary: "Traveler in-flight longer than 15 minutes for starter_factory"
+              runbook: "Fetch GET /runs/{id}/journey for in-flight travelers and resume or escalate per DES-0002."
+
+  - interval: 1m
+    input_series:
+      - series: 'hextory_traveler_oldest_inflight_age_seconds{workflow_id="starter_factory"}'
+        values: "10+0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HextoryTravelerStuck
+        exp_alerts: []
+
+  # --- HextoryRunErrorRate ---
+  - interval: 1m
+    input_series:
+      - series: 'hextory_run_errors_total{workflow_id="starter_factory",kind="runner"}'
+        values: "0+5x40"
+      - series: 'hextory_runs_accepted_total{workflow_id="starter_factory"}'
+        values: "0+1x40"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HextoryRunErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              workflow_id: starter_factory
+            exp_annotations:
+              summary: "Run error rate above 5%"
+              runbook: "Inspect gateway/runner/checkpointer errors; observability sinks must not fail runs."
+
+  - interval: 1m
+    input_series:
+      - series: 'hextory_run_errors_total{workflow_id="starter_factory",kind="runner"}'
+        values: "0+0x40"
+      - series: 'hextory_runs_accepted_total{workflow_id="starter_factory"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HextoryRunErrorRate
+        exp_alerts: []
+
+  # --- HextoryScrapeTargetDown ---
+  - interval: 1m
+    input_series:
+      - series: 'up{job="hextory"}'
+        values: "0+0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HextoryScrapeTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: hextory
+            exp_annotations:
+              summary: "Hextory /metrics scrape target is down"
+              runbook: "Restore the on-prem API process and Compose network path to api:8080/metrics."
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="hextory"}'
+        values: "1+0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HextoryScrapeTargetDown
+        exp_alerts: []

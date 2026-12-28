@@ -61,7 +61,7 @@ Python **3.11+**. See [`README.md`](README.md) for layout and CLI notes.
 | [DES-0007](docs/design/0007-linear-quality-gate.md) | Approved | Second workflow SDD (`linear_quality_gate`) — first slice in tree |
 | [DES-0008](docs/design/0008-env-and-flow-variables.md) | Approved | Env + in-flow vars (`{{var}}` / `VariableResolverPort`) — first slice in tree |
 | [DES-0009](docs/design/0009-request-gateway-run-bind.md) | Draft | RequestGateway run bind (consumer starts live runs) — **no implementation until Approved** |
-| [DES-0010](docs/design/0010-operated-observability.md) | Approved | Operated observability (scrape, alerts-as-code, traveler journeys, AWS metrics) — first slice authorized (impl follow-up) |
+| [DES-0010](docs/design/0010-operated-observability.md) | Approved | Operated observability (scrape, alerts-as-code, traveler journeys, AWS metrics) — first slice in tree |
 | [DES-0011](docs/design/0011-external-job-port.md) | Approved | `ExternalJobPort` (provider-agnostic external jobs: start/poll/logs/cancel) — first slice authorized (impl follow-up) |
 
 GitHub issue and PR templates under [`.github/`](.github/) ask for related **DES-####** and gate status when relevant.
@@ -113,12 +113,14 @@ On push/PR (once the repo is on GitHub) it:
 
 1. Installs the package with dev deps and runs **pytest**.
 2. Runs **design-gate** checks (`scripts/ci_design_gates.py`): import boundary already in pytest; plus SDD status hygiene (manifest ↔ markdown), no Cucumber dependency, CONTRIBUTING present.
+3. Runs the **alert-rules** job: pinned + checksummed `promtool` (`scripts/ci_alert_rules.sh`) for DES-0010 rule unit tests. Pytest lint of rule YAML always runs in the pytest job.
 
 Locally:
 
 ```bash
 python scripts/ci_design_gates.py
 pytest
+bash scripts/ci_alert_rules.sh
 ```
 
 ---

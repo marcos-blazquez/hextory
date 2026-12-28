@@ -1,0 +1,15 @@
+# Optional Alertmanager for the Compose observability profile (DES-0010-J).
+# Null / example webhook receiver only — real routing is operator config.
+
+route:
+  receiver: "null"
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: "null"
+  - name: "example-webhook"
+    webhook_configs:
+      - url: "http://127.0.0.1:65535/hextory-alerts-example"
+        send_resolved: false

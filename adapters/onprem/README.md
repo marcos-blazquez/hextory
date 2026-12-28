@@ -6,6 +6,7 @@ HTTP binding of the same Hextory factory core used by `adapters/local`:
 
 - `POST /runs` — start a run (JWT required)
 - `GET /runs/{id}` — traveler status (JWT required)
+- `GET /runs/{id}/journey` — traveler journey timeline (JWT required; DES-0010)
 - `POST /runs/{id}/resume` — resume / reload from checkpointer (JWT required)
 - `GET /health` — liveness (no JWT)
 - `GET /metrics` — Prometheus scrape (no JWT; DES-0006)
@@ -80,5 +81,19 @@ Postgres major version in Compose is **16** (Q-ONP-2 pin at first scaffold).
 - `hextory_rework_total`
 
 Grafana dashboard-as-code: `adapters/onprem/observability/grafana-factory-observability.json`
-(also mirrored under `docs/ops/grafana/`). Labels allow `workflow_id` + `status`;
-`traveler_id` / PII labels are forbidden.
+(also mirrored under `docs/ops/grafana/`). Labels allow `workflow_id` + `status` + `station` + `kind`;
+`traveler_id` / `correlation_id` / PII labels are forbidden.
+
+## Operated observability (DES-0010)
+
+Opt-in Compose profile scrapes `api:8080/metrics` and loads alert rules:
+
+```bash
+docker compose --profile observability up --build
+```
+
+- Scrape config: `adapters/onprem/observability/prometheus.yml`
+- Alert rules: `adapters/onprem/observability/alerts/hextory.rules.yml`
+- Rule unit tests: `promtool test rules` via `scripts/ci_alert_rules.sh`
+- Optional `X-Correlation-Id` on `POST /runs`; response echoes the effective id
+- Journey timeline: `GET /runs/{id}/journey` (same JWT as `/runs`)

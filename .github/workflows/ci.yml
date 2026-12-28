@@ -23,7 +23,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install
-        run: pip install -e ".[dev,onprem,aws]"
+        run: pip install -e ".[dev,onprem,aws,langgraph]"
       - name: Run tests
         run: python -m pytest
 
@@ -41,3 +41,16 @@ jobs:
         run: python scripts/ci_design_gates.py
       - name: Re-run import / layout tests explicitly
         run: python -m pytest tests/unit/test_imports_no_adapters.py tests/unit/test_layout_and_merge_docs.py -q
+
+  alert-rules:
+    name: alert-rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install YAML parser for rule lint
+        run: pip install pyyaml
+      - name: Check Prometheus rules with pinned promtool
+        run: bash scripts/ci_alert_rules.sh
