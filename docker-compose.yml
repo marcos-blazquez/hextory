@@ -3,6 +3,9 @@
 #
 #   export HEXTORY_JWT_SECRET=dev-secret-change-me
 #   docker compose up --build
+#
+# Operated observability (DES-0010) is opt-in:
+#   docker compose --profile observability up --build
 
 services:
   postgres:
@@ -36,5 +39,46 @@ services:
       postgres:
         condition: service_healthy
 
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: [observability]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./adapters/onprem/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./adapters/onprem/observability/alerts:/etc/prometheus/alerts:ro
+      - hextory_prom:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    depends_on:
+      - api
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    profiles: [observability]
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./adapters/onprem/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: [observability]
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./adapters/onprem/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./adapters/onprem/observability/grafana-factory-observability.json:/var/lib/grafana/dashboards/hextory-factory-observability.json:ro
+    depends_on:
+      - prometheus
+
 volumes:
   hextory_pg:
+  hextory_prom:

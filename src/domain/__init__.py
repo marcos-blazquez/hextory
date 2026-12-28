@@ -4,6 +4,13 @@ from src.domain.eval_export import (
     build_eval_dataset_record,
     export_eval_jsonl,
 )
+from src.domain.journey import (
+    JourneyTimeline,
+    JourneyTimelineEntry,
+    build_journey_timeline,
+    format_journey_text,
+    station_durations,
+)
 from src.domain.statuses import QualityResult, RoutingDecision, TravelerStatus
 from src.domain.trajectory import (
     RunTrajectory,
@@ -30,6 +37,8 @@ __all__ = [
     "CriteriaResult",
     "DefectReport",
     "DigitalTraveler",
+    "JourneyTimeline",
+    "JourneyTimelineEntry",
     "QualityReport",
     "QualityResult",
     "RoutingDecision",
@@ -39,7 +48,10 @@ __all__ = [
     "TrajectoryEvent",
     "TravelerStatus",
     "build_eval_dataset_record",
+    "build_journey_timeline",
     "build_trajectory",
     "export_eval_jsonl",
+    "format_journey_text",
     "format_trajectory_text",
+    "station_durations",
 ]

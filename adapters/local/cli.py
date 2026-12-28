@@ -42,6 +42,7 @@ from adapters.local.echo_llm import llm_from_env
 from adapters.local.file_checkpointer import DEFAULT_STORE_DIRNAME, FileCheckpointer
 from adapters.local.file_idempotency import FileIdempotencyStore
 from adapters.local.memory_checkpointer import MemoryCheckpointer
+from adapters.local.journey_dump import dump_journey
 from adapters.local.metrics_dump import dump_metrics
 from adapters.local.sdd_status_reader import LocalSddStatusReader
 from adapters.observability.otlp_exporter import (
@@ -53,6 +54,7 @@ from adapters.observability.otlp_exporter import (
     safe_export_traveler,
 )
 from src.domain.eval_export import export_eval_jsonl
+from src.domain.journey import build_journey_timeline, format_journey_text, journey_timeline_json
 from src.domain.trajectory import build_trajectory, format_trajectory_text, trajectory_json
 from src.gateway.request_gateway import RequestGateway
 from src.graphs.registry import GraphRegistry
@@ -66,6 +68,7 @@ from src.ports.eval import EvalPort, decode_eval_digest
 from src.ports.graph_runner import GraphRunner
 from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
 from src.ports.llm import LlmPort, NullLlm
+from src.ports.journey import InflightTracker, InMemoryJourney, JourneyPort
 from src.ports.metrics import InMemoryMetrics, MetricsPort
 
 
@@ -107,6 +110,8 @@ def build_gateway(
     idempotency_store: Optional[IdempotencyStore] = None,
     metrics: Optional[MetricsPort] = None,
     eval_port: Optional[EvalPort] = None,
+    journey: Optional[JourneyPort] = None,
+    inflight: Optional[InflightTracker] = None,
 ) -> tuple[RequestGateway, Checkpointer]:
     """Wire Gatekeeper + starter registry + checkpointer + optional GraphRunner/LLM.
 
@@ -156,6 +161,8 @@ def build_gateway(
         runner=selected,
         idempotency_store=idem,
         metrics=metrics,
+        journey=journey,
+        inflight=inflight,
     )
     return gateway, cp
 
@@ -223,8 +230,15 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(str(exc), file=sys.stderr)
         return 2
     metrics: Optional[MetricsPort] = None
-    if getattr(args, "metrics_dump", False) or getattr(args, "metrics_file", None):
+    journey: Optional[InMemoryJourney] = None
+    dump_obs = bool(
+        getattr(args, "metrics_dump", False)
+        or getattr(args, "metrics_file", None)
+        or getattr(args, "journey_file", None)
+    )
+    if dump_obs:
         metrics = InMemoryMetrics()
+        journey = InMemoryJourney()
     eval_port: Optional[EvalPort] = None
     if getattr(args, "eval", False):
         eval_port = DeterministicEval(default_scorers())
@@ -236,6 +250,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             llm=llm,
             metrics=metrics,
             eval_port=eval_port,
+            journey=journey,
         )
     else:
         gateway, _ = build_gateway(
@@ -245,6 +260,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             llm=llm,
             metrics=metrics,
             eval_port=eval_port,
+            journey=journey,
         )
     payload: dict[str, Any] = {}
     if args.payload:
@@ -263,10 +279,22 @@ def cmd_run(args: argparse.Namespace) -> int:
         sdd_id=args.sdd,
         payload=payload,
         idempotency_key=args.idempotency_key,
+        correlation_id=getattr(args, "correlation_id", None),
     )
     _print_traveler_summary(result.traveler, denied=result.denied, reason=result.reason)
+    if result.correlation_id:
+        print(f"correlation_id={result.correlation_id}")
     if metrics is not None:
         dump_metrics(metrics, dest=getattr(args, "metrics_file", None) or None)
+    if journey is not None:
+        journey_dest = getattr(args, "journey_file", None)
+        if not journey_dest and getattr(args, "metrics_file", None):
+            journey_dest = str(Path(args.metrics_file).with_suffix(".journey.jsonl"))
+        dump_journey(
+            journey,
+            dest=journey_dest,
+            stream=sys.stdout if getattr(args, "metrics_dump", False) and not journey_dest else None,
+        )
     if getattr(args, "otlp_export", False):
         _post_run_otlp_export(result.traveler, args)
     return 1 if result.denied else 0
@@ -376,6 +404,35 @@ def cmd_eval_export(args: argparse.Namespace) -> int:
 
     preset = (getattr(args, "preset", None) or "generic").strip().lower()
     rendered = export_eval_jsonl(travelers, preset=preset)
+    output = getattr(args, "output", None)
+    if output:
+        Path(output).write_text(rendered, encoding="utf-8")
+    else:
+        sys.stdout.write(rendered)
+    return 0
+
+
+def cmd_journey(args: argparse.Namespace) -> int:
+    """Read-only journey timeline over the local checkpointer."""
+    root = _repo_root()
+    traveler_id = args.traveler_id
+    checkpointer = _checkpointer_from_args(args, root)
+    traveler = checkpointer.load(traveler_id)
+    if traveler is None:
+        print(f"traveler not found: {traveler_id}", file=sys.stderr)
+        store = _store_dir_from_args(args, root)
+        print(
+            f"hint: expected file under {store / 'travelers'}",
+            file=sys.stderr,
+        )
+        return 1
+
+    timeline = build_journey_timeline(traveler)
+    if getattr(args, "json", False):
+        rendered = json.dumps(journey_timeline_json(timeline), indent=2, sort_keys=True) + "\n"
+    else:
+        rendered = format_journey_text(timeline)
+
     output = getattr(args, "output", None)
     if output:
         Path(output).write_text(rendered, encoding="utf-8")
@@ -494,6 +551,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="OTLP traces URL used with --otlp-export",
     )
+    run_p.add_argument(
+        "--correlation-id",
+        default=None,
+        help="Optional inbound correlation id (defaults to traveler_id)",
+    )
+    run_p.add_argument(
+        "--journey-file",
+        default=None,
+        help="After run, write journey event JSONL to this file path",
+    )
     run_p.set_defaults(func=cmd_run)
 
     st_p = sub.add_parser("status", help="Show traveler status / routing tail")
@@ -549,6 +616,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="Use MemoryCheckpointer (empty unless same process)",
     )
     tr_p.set_defaults(func=cmd_trajectory)
+
+    jn_p = sub.add_parser(
+        "journey",
+        help="Show a traveler journey timeline (table or --json)",
+    )
+    jn_p.add_argument("traveler_id", help="Traveler id to inspect")
+    jn_p.add_argument(
+        "--json",
+        action="store_true",
+        help="Print JourneyTimeline JSON instead of a table",
+    )
+    jn_p.add_argument(
+        "--output",
+        default=None,
+        help="Write the journey to this path instead of stdout",
+    )
+    jn_p.add_argument(
+        "--store-dir",
+        default=None,
+        help=f"FileCheckpointer root (default: <repo>/{DEFAULT_STORE_DIRNAME})",
+    )
+    jn_p.add_argument(
+        "--state-dir",
+        default=None,
+        help="Alias for --store-dir (local checkpointer root)",
+    )
+    jn_p.add_argument(
+        "--memory",
+        action="store_true",
+        help="Use MemoryCheckpointer (empty unless same process)",
+    )
+    jn_p.set_defaults(func=cmd_journey)
 
     ex_p = sub.add_parser(
         "eval-export",

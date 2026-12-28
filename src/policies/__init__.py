@@ -17,10 +17,15 @@ from src.policies.eval_scorers import (
     score_artifact_refs,
     score_rework_budget,
 )
+from src.policies.correlation import (
+    is_valid_correlation_id,
+    resolve_correlation_id,
+)
 from src.policies.gate import PolicyGatekeeper
 from src.policies.interceptors import (
     DEFAULT_MAX_REQUESTS,
     DEFAULT_QUOTA_WINDOW_SECONDS,
+    CorrelationInterceptor,
     DesignDocGateInterceptor,
     IdempotencyInterceptor,
     LoggingInterceptor,
@@ -51,6 +56,7 @@ __all__ = [
     "DIGEST_MISMATCH_CODE",
     "ArtifactManifest",
     "ArtifactVerificationEntry",
+    "CorrelationInterceptor",
     "DesignDocGateInterceptor",
     "DeterministicEval",
     "IdempotencyInterceptor",
@@ -69,6 +75,8 @@ __all__ = [
     "map_job_outcome",
     "default_scorers",
     "defect_for_digest_mismatch",
+    "is_valid_correlation_id",
+    "resolve_correlation_id",
     "next_status_after_fail",
     "resolve_job_config",
     "run_chain",

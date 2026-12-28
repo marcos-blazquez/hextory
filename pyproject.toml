@@ -20,6 +20,8 @@ dev = [
   "httpx>=0.27",
   # DES-0008: validate docs/contracts/*.schema.json in tests.
   "jsonschema>=4.18",
+  # DES-0010: parse Prometheus rule / Compose YAML in pytest lint.
+  "pyyaml>=6.0",
 ]
 # Optional LangGraph runner (adapters/local/langgraph_runtime.py). Core stays pure.
 # Install for parity tests / CLI --runtime langgraph:

@@ -13,15 +13,19 @@ Optional MetricsPort via ``build_handler_context(..., metrics=...)``.
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from adapters.aws.auth import AuthError, AuthPrincipal, require_bearer
+from adapters.aws.emf_metrics import EmfMetrics
+from adapters.aws.journey_log import JsonJourneyLog
 from adapters.aws.responses import api_response, result_body, traveler_summary
 from adapters.aws.wiring import build_gateway
 from src.gateway.request_gateway import RequestGateway
-from src.ports.metrics import MetricsPort
+from src.ports.journey import JourneyPort
+from src.ports.metrics import MetricsPort, NoOpMetrics
 
 _RUNS_RE = re.compile(r"^/runs/?$")
 _RUN_ID_RE = re.compile(r"^/runs/([^/]+)/?$")
@@ -34,6 +38,7 @@ class HandlerContext:
     gateway: RequestGateway
     # Retained for optional metrics injection / future /metrics on AWS.
     metrics: Optional[MetricsPort] = None
+    journey: Optional[JourneyPort] = None
     extras: dict[str, Any] = field(default_factory=dict)
 
 
@@ -47,8 +52,16 @@ def build_handler_context(
     dynamodb_client: Any = None,
     table_name: Optional[str] = None,
     metrics: Optional[MetricsPort] = None,
+    journey: Optional[JourneyPort] = None,
     root: Any = None,
 ) -> HandlerContext:
+    if metrics is None and journey is None:
+        mode = os.environ.get("HEXTORY_METRICS", "").strip().lower()
+        if mode == "emf":
+            metrics = EmfMetrics()
+            journey = JsonJourneyLog()
+        else:
+            metrics = NoOpMetrics()
     if gateway is None:
         gateway, _ = build_gateway(
             root=root,
@@ -56,8 +69,9 @@ def build_handler_context(
             dynamodb_client=dynamodb_client,
             table_name=table_name,
             metrics=metrics,
+            journey=journey,
         )
-    return HandlerContext(gateway=gateway, metrics=metrics)
+    return HandlerContext(gateway=gateway, metrics=metrics, journey=journey)
 
 
 def set_default_context(ctx: HandlerContext) -> None:
@@ -156,16 +170,25 @@ def handle_event(
 
     if method == "POST" and _RUNS_RE.match(path):
         body = _parse_body(event)
+        inbound = (
+            _header(event, "x-correlation-id")
+            or (event.get("correlation_id") if isinstance(event.get("correlation_id"), str) else None)
+            or (body.get("correlation_id") if isinstance(body.get("correlation_id"), str) else None)
+        )
         result = gateway.run(
             workflow_id=str(body.get("workflow_id") or "starter_factory"),
             sdd_id=body.get("sdd_id"),
             payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
             idempotency_key=body.get("idempotency_key"),
+            correlation_id=inbound,
         )
         response = result_body(result)
+        headers = {}
+        if result.correlation_id:
+            headers["X-Correlation-Id"] = result.correlation_id
         if result.denied:
-            return api_response(403, response)
-        return api_response(200, response)
+            return api_response(403, response, headers=headers)
+        return api_response(200, response, headers=headers)
 
     m_resume = _RESUME_RE.match(path)
     if method == "POST" and m_resume:

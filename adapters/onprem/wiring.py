@@ -24,6 +24,7 @@ from src.ports.checkpointer import Checkpointer
 from src.ports.graph_runner import GraphRunner
 from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
 from src.ports.llm import LlmPort, NullLlm
+from src.ports.journey import InflightTracker, JourneyPort
 from src.ports.metrics import MetricsPort
 
 
@@ -42,6 +43,8 @@ def build_gateway(
     use_memory: bool = False,
     database_url: Optional[str] = None,
     metrics: Optional[MetricsPort] = None,
+    journey: Optional[JourneyPort] = None,
+    inflight: Optional[InflightTracker] = None,
 ) -> tuple[RequestGateway, Checkpointer]:
     """Build gateway with on-prem ports.
 
@@ -97,5 +100,7 @@ def build_gateway(
         runner=selected,
         idempotency_store=idem,
         metrics=metrics,
+        journey=journey,
+        inflight=inflight,
     )
     return gateway, cp

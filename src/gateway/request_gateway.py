@@ -5,10 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from src.domain.journey import station_durations
 from src.domain.statuses import QualityResult, RoutingDecision, TravelerStatus
 from src.domain.traveler import DEFAULT_MAX_REWORK, DigitalTraveler
 from src.graphs.registry import GraphRegistry, WorkflowDefinition
 from src.graphs.runtime import PureGraphRunner
+from src.policies.correlation import resolve_correlation_id
 from src.policies.interceptors import (
     IdempotencyInterceptor,
     Interceptor,
@@ -22,6 +24,15 @@ from src.ports.gatekeeper import Gatekeeper
 from src.ports.graph_runner import GraphRunner
 from src.ports.id_generator import IdGenerator, UuidGenerator
 from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
+from src.ports.journey import (
+    CORRELATION_PAYLOAD_KEY,
+    CORRELATION_REJECTED_NOTE,
+    InflightTracker,
+    JourneyEvent,
+    JourneyPort,
+    NoOpJourney,
+    SafeJourney,
+)
 from src.ports.variable_resolver import (
     ERROR_ENV_PROFILE_NOT_FOUND,
     RESOLVE_ERROR_PAYLOAD_KEY,
@@ -35,14 +46,25 @@ from src.ports.variable_resolver import (
 )
 from src.ports.metrics import (
     METRIC_GATE_DENIALS,
+    METRIC_OLDEST_INFLIGHT_AGE,
     METRIC_QUALITY_FAIL,
     METRIC_REWORK,
+    METRIC_RUN_DURATION,
+    METRIC_RUN_ERRORS,
     METRIC_RUNS_ACCEPTED,
     METRIC_RUNS_TERMINAL,
+    METRIC_STATION_DURATION,
+    METRIC_TRAVELERS_INFLIGHT,
     MetricsPort,
     NoOpMetrics,
     SafeMetrics,
 )
+
+_TERMINAL_STATUSES = {
+    TravelerStatus.SHIPPED,
+    TravelerStatus.ESCALATED,
+    TravelerStatus.DENIED,
+}
 
 
 @dataclass
@@ -50,6 +72,8 @@ class RunResult:
     traveler: DigitalTraveler
     denied: bool
     reason: str = ""
+    correlation_id: str = ""
+    correlation_id_rejected: bool = False
 
 
 class RequestGateway:
@@ -68,6 +92,8 @@ class RequestGateway:
         metrics: Optional[MetricsPort] = None,
         variable_resolver: Optional[VariableResolverPort] = None,
         environment_source: Optional[EnvironmentSource] = None,
+        journey: Optional[JourneyPort] = None,
+        inflight: Optional[InflightTracker] = None,
     ) -> None:
         self._gatekeeper = gatekeeper
         self._registry = registry
@@ -97,6 +123,9 @@ class RequestGateway:
         self._runner: GraphRunner = runner if runner is not None else PureGraphRunner()
         # DES-0006: best-effort metrics (never fail the business run).
         self._metrics: MetricsPort = SafeMetrics(metrics or NoOpMetrics())
+        # DES-0010: best-effort journey events + in-process in-flight tracker.
+        self._journey: JourneyPort = SafeJourney(journey or NoOpJourney())
+        self._inflight: InflightTracker = inflight or InflightTracker()
         # DES-0008: optional `{{var}}` resolve of station inputs at run accept.
         self._resolver = variable_resolver
         self._env_source = environment_source
@@ -181,6 +210,138 @@ class RequestGateway:
     def _inc(self, name: str, *, labels: Optional[dict[str, str]] = None) -> None:
         self._metrics.increment(name, labels=labels)
 
+    def _observe(
+        self, name: str, value: float, *, labels: Optional[dict[str, str]] = None
+    ) -> None:
+        self._metrics.observe(name, value, labels=labels)
+
+    def _set_gauge(
+        self, name: str, value: float, *, labels: Optional[dict[str, str]] = None
+    ) -> None:
+        self._metrics.set_gauge(name, value, labels=labels)
+
+    def _correlation_of(self, traveler: DigitalTraveler) -> str:
+        raw = traveler.payload.get(CORRELATION_PAYLOAD_KEY)
+        if isinstance(raw, str) and raw:
+            return raw
+        return traveler.traveler_id
+
+    def _apply_correlation(
+        self,
+        traveler: DigitalTraveler,
+        inbound: Optional[str],
+        *,
+        already_rejected: bool = False,
+    ) -> tuple[str, bool]:
+        effective, rejected = resolve_correlation_id(inbound, traveler.traveler_id)
+        if already_rejected:
+            rejected = True
+            effective = traveler.traveler_id
+        traveler.payload = {**traveler.payload, CORRELATION_PAYLOAD_KEY: effective}
+        return effective, rejected
+
+    def _record_journey(
+        self,
+        traveler: DigitalTraveler,
+        *,
+        kind: str,
+        station: str,
+        decision: str,
+        seq: int,
+        note: Optional[str] = None,
+    ) -> None:
+        event = JourneyEvent(
+            correlation_id=self._correlation_of(traveler),
+            traveler_id=traveler.traveler_id,
+            workflow_id=traveler.workflow_id,
+            seq=seq,
+            at=self._clock.now(),
+            station=station,
+            decision=decision,
+            kind=kind,  # type: ignore[arg-type]
+            note=note,
+        )
+        self._journey.record(event)
+
+    def _refresh_inflight_gauges(self, workflow_id: str) -> None:
+        now = self._clock.now()
+        self._set_gauge(
+            METRIC_TRAVELERS_INFLIGHT,
+            float(self._inflight.count(workflow_id)),
+            labels={"workflow_id": workflow_id},
+        )
+        self._set_gauge(
+            METRIC_OLDEST_INFLIGHT_AGE,
+            float(self._inflight.oldest_age_seconds(now, workflow_id)),
+            labels={"workflow_id": workflow_id},
+        )
+
+    def _inflight_start(self, traveler: DigitalTraveler) -> None:
+        self._inflight.start(
+            traveler.traveler_id, traveler.workflow_id, self._clock.now()
+        )
+        self._refresh_inflight_gauges(traveler.workflow_id)
+
+    def _inflight_end(self, traveler: DigitalTraveler) -> None:
+        self._inflight.end(traveler.traveler_id)
+        self._refresh_inflight_gauges(traveler.workflow_id)
+
+    def _emit_station_durations(self, traveler: DigitalTraveler) -> None:
+        wf = traveler.workflow_id
+        for station, seconds in station_durations(traveler):
+            self._observe(
+                METRIC_STATION_DURATION,
+                seconds,
+                labels={"workflow_id": wf, "station": station},
+            )
+
+    def _emit_run_duration(self, started_at, ended_at, workflow_id: str) -> None:
+        seconds = (ended_at - started_at).total_seconds()
+        if seconds < 0:
+            seconds = 0.0
+        self._observe(
+            METRIC_RUN_DURATION,
+            float(seconds),
+            labels={"workflow_id": workflow_id},
+        )
+
+    def _emit_station_journey_events(
+        self,
+        traveler: DigitalTraveler,
+        *,
+        from_seq: int = 0,
+        rejected_note: Optional[str] = None,
+    ) -> None:
+        for event in traveler.routing_history:
+            if event.seq <= from_seq:
+                continue
+            if event.node_id == "gateway":
+                continue
+            self._record_journey(
+                traveler,
+                kind="station",
+                station=event.node_id,
+                decision=event.decision.value,
+                seq=event.seq,
+                note=rejected_note,
+            )
+
+    def _result(
+        self,
+        traveler: DigitalTraveler,
+        *,
+        denied: bool,
+        reason: str = "",
+        rejected: bool = False,
+    ) -> RunResult:
+        return RunResult(
+            traveler=traveler,
+            denied=denied,
+            reason=reason,
+            correlation_id=self._correlation_of(traveler),
+            correlation_id_rejected=rejected,
+        )
+
     def _emit_gate_denial(self, workflow_id: str) -> None:
         self._inc(METRIC_GATE_DENIALS, labels={"workflow_id": workflow_id})
         self._inc(
@@ -204,12 +365,7 @@ class RequestGateway:
         )
         for _ in range(rework_n):
             self._inc(METRIC_REWORK, labels={"workflow_id": wf})
-        terminal = {
-            TravelerStatus.SHIPPED,
-            TravelerStatus.ESCALATED,
-            TravelerStatus.DENIED,
-        }
-        if traveler.status in terminal:
+        if traveler.status in _TERMINAL_STATUSES:
             self._inc(
                 METRIC_RUNS_TERMINAL,
                 labels={"workflow_id": wf, "status": traveler.status.value},
@@ -224,6 +380,7 @@ class RequestGateway:
         idempotency_key: Optional[str] = None,
         max_rework: Optional[int] = None,
         env_profile: Optional[str] = None,
+        correlation_id: Optional[str] = None,
     ) -> RunResult:
         ctx = RequestContext(
             workflow_id=workflow_id,
@@ -231,8 +388,11 @@ class RequestGateway:
             payload=payload or {},
             idempotency_key=idempotency_key,
             max_rework=max_rework,
+            inbound_correlation_id=correlation_id,
         )
         ctx = run_chain(ctx, self._interceptors)
+        inbound = ctx.inbound_correlation_id
+        already_rejected = bool(ctx.metadata.get("correlation_id_rejected"))
 
         # Idempotent replay: return the same traveler / prior result (incl. denial).
         if ctx.replay_traveler_id:
@@ -240,7 +400,7 @@ class RequestGateway:
             if prior is not None:
                 denied = prior.status == TravelerStatus.DENIED
                 reason = self._deny_reason_from(prior) if denied else ""
-                return RunResult(traveler=prior, denied=denied, reason=reason)
+                return self._result(prior, denied=denied, reason=reason)
             # Orphaned key (store hit, traveler missing): reclaim key and continue.
             if idempotency_key:
                 self._idempotency.delete(idempotency_key)
@@ -262,6 +422,9 @@ class RequestGateway:
                 created_at=now,
                 updated_at=now,
             )
+            _, rejected = self._apply_correlation(
+                traveler, inbound, already_rejected=already_rejected
+            )
             traveler.append_routing(
                 node_id="gateway",
                 decision=RoutingDecision.DENY,
@@ -281,7 +444,18 @@ class RequestGateway:
                         "status": TravelerStatus.DENIED.value,
                     },
                 )
-            return RunResult(traveler=traveler, denied=True, reason=ctx.denial_reason)
+            note = CORRELATION_REJECTED_NOTE if rejected else None
+            self._record_journey(
+                traveler,
+                kind="denied",
+                station="gateway",
+                decision=RoutingDecision.DENY.value,
+                seq=1,
+                note=note,
+            )
+            return self._result(
+                traveler, denied=True, reason=ctx.denial_reason, rejected=rejected
+            )
 
         if not self._registry.has(workflow_id):
             traveler = DigitalTraveler(
@@ -294,6 +468,9 @@ class RequestGateway:
                 max_rework=self._resolve_max_rework(max_rework),
                 created_at=now,
                 updated_at=now,
+            )
+            _, rejected = self._apply_correlation(
+                traveler, inbound, already_rejected=already_rejected
             )
             reason = f"unknown workflow_id={workflow_id}"
             traveler.append_routing(
@@ -311,7 +488,16 @@ class RequestGateway:
                     "status": TravelerStatus.DENIED.value,
                 },
             )
-            return RunResult(traveler=traveler, denied=True, reason=reason)
+            note = CORRELATION_REJECTED_NOTE if rejected else None
+            self._record_journey(
+                traveler,
+                kind="denied",
+                station="gateway",
+                decision=RoutingDecision.DENY.value,
+                seq=1,
+                note=note,
+            )
+            return self._result(traveler, denied=True, reason=reason, rejected=rejected)
 
         definition = self._registry.get(workflow_id)
         assert definition is not None
@@ -335,6 +521,9 @@ class RequestGateway:
                 created_at=now,
                 updated_at=now,
             )
+            _, rejected = self._apply_correlation(
+                traveler, inbound, already_rejected=already_rejected
+            )
             traveler.append_routing(
                 node_id="gateway",
                 decision=RoutingDecision.DENY,
@@ -350,7 +539,16 @@ class RequestGateway:
                     "status": TravelerStatus.DENIED.value,
                 },
             )
-            return RunResult(traveler=traveler, denied=True, reason=reason)
+            note = CORRELATION_REJECTED_NOTE if rejected else None
+            self._record_journey(
+                traveler,
+                kind="denied",
+                station="gateway",
+                decision=RoutingDecision.DENY.value,
+                seq=1,
+                note=note,
+            )
+            return self._result(traveler, denied=True, reason=reason, rejected=rejected)
 
         traveler = DigitalTraveler(
             traveler_id=traveler_id,
@@ -362,6 +560,9 @@ class RequestGateway:
             max_rework=self._resolve_max_rework(max_rework, definition),
             created_at=now,
             updated_at=now,
+        )
+        _, rejected = self._apply_correlation(
+            traveler, inbound, already_rejected=already_rejected
         )
         # Carry interceptor timeout deadline into traveler metadata via payload note.
         if "deadline" in ctx.metadata:
@@ -377,16 +578,63 @@ class RequestGateway:
             at=now,
         )
         self._emit_accepted(workflow_id)
-
-        traveler = self._runner.run(
-            definition,
+        note = CORRELATION_REJECTED_NOTE if rejected else None
+        self._record_journey(
             traveler,
-            checkpointer=self._checkpointer,
+            kind="accepted",
+            station="gateway",
+            decision=RoutingDecision.ACCEPT.value,
+            seq=1,
+            note=note,
         )
-        self._persist(traveler)
+        self._inflight_start(traveler)
+        started_at = now
+        accepted_seq = len(traveler.routing_history)
+
+        try:
+            traveler = self._runner.run(
+                definition,
+                traveler,
+                checkpointer=self._checkpointer,
+            )
+        except Exception:
+            # Exceptions escaping GraphRunner are kind=runner (TEST-OOB-03).
+            self._inc(
+                METRIC_RUN_ERRORS,
+                labels={"workflow_id": workflow_id, "kind": "runner"},
+            )
+            self._inflight_end(traveler)
+            raise
+
+        try:
+            self._persist(traveler)
+        except Exception:
+            self._inc(
+                METRIC_RUN_ERRORS,
+                labels={"workflow_id": workflow_id, "kind": "checkpointer"},
+            )
+            self._inflight_end(traveler)
+            raise
+
         self._remember_idempotency(idempotency_key, traveler.traveler_id)
         self._emit_run_outcomes(traveler)
-        return RunResult(traveler=traveler, denied=False)
+        self._emit_station_durations(traveler)
+        self._emit_run_duration(started_at, self._clock.now(), workflow_id)
+        self._emit_station_journey_events(
+            traveler, from_seq=accepted_seq, rejected_note=note
+        )
+        if traveler.status in _TERMINAL_STATUSES:
+            self._record_journey(
+                traveler,
+                kind="terminal",
+                station=traveler.routing_history[-1].node_id
+                if traveler.routing_history
+                else "gateway",
+                decision=traveler.status.value,
+                seq=len(traveler.routing_history),
+            )
+            self._inflight_end(traveler)
+        return self._result(traveler, denied=False, rejected=rejected)
 
     def status(self, traveler_id: str) -> Optional[DigitalTraveler]:
         return self._load_traveler(traveler_id)
@@ -405,15 +653,10 @@ class RequestGateway:
         if traveler is None:
             return None
 
-        terminal = {
-            TravelerStatus.SHIPPED,
-            TravelerStatus.ESCALATED,
-            TravelerStatus.DENIED,
-        }
-        if traveler.status in terminal:
+        if traveler.status in _TERMINAL_STATUSES:
             denied = traveler.status == TravelerStatus.DENIED
             reason = self._deny_reason_from(traveler) if denied else ""
-            return RunResult(traveler=traveler, denied=denied, reason=reason)
+            return self._result(traveler, denied=denied, reason=reason)
 
         if not self._registry.has(traveler.workflow_id):
             reason = f"unknown workflow_id={traveler.workflow_id}"
@@ -427,16 +670,65 @@ class RequestGateway:
             traveler.status = TravelerStatus.DENIED
             traveler.updated_at = now
             self._persist(traveler)
-            return RunResult(traveler=traveler, denied=True, reason=reason)
+            self._inflight_end(traveler)
+            self._record_journey(
+                traveler,
+                kind="denied",
+                station="gateway",
+                decision=RoutingDecision.DENY.value,
+                seq=len(traveler.routing_history),
+            )
+            return self._result(traveler, denied=True, reason=reason)
 
         definition = self._registry.get(traveler.workflow_id)
         assert definition is not None
-        traveler = self._runner.run(
-            definition,
+        prior_seq = len(traveler.routing_history)
+        self._record_journey(
             traveler,
-            checkpointer=self._checkpointer,
+            kind="resumed",
+            station="gateway",
+            decision="resume",
+            seq=prior_seq,
         )
-        self._persist(traveler)
+        self._inflight_start(traveler)
+        started_at = self._clock.now()
+        try:
+            traveler = self._runner.run(
+                definition,
+                traveler,
+                checkpointer=self._checkpointer,
+            )
+        except Exception:
+            self._inc(
+                METRIC_RUN_ERRORS,
+                labels={"workflow_id": traveler.workflow_id, "kind": "runner"},
+            )
+            self._inflight_end(traveler)
+            raise
+        try:
+            self._persist(traveler)
+        except Exception:
+            self._inc(
+                METRIC_RUN_ERRORS,
+                labels={"workflow_id": traveler.workflow_id, "kind": "checkpointer"},
+            )
+            self._inflight_end(traveler)
+            raise
+        self._emit_run_outcomes(traveler)
+        self._emit_station_durations(traveler)
+        self._emit_run_duration(started_at, self._clock.now(), traveler.workflow_id)
+        self._emit_station_journey_events(traveler, from_seq=prior_seq)
+        if traveler.status in _TERMINAL_STATUSES:
+            self._record_journey(
+                traveler,
+                kind="terminal",
+                station=traveler.routing_history[-1].node_id
+                if traveler.routing_history
+                else "gateway",
+                decision=traveler.status.value,
+                seq=len(traveler.routing_history),
+            )
+            self._inflight_end(traveler)
         denied = traveler.status == TravelerStatus.DENIED
         reason = self._deny_reason_from(traveler) if denied else ""
-        return RunResult(traveler=traveler, denied=denied, reason=reason)
+        return self._result(traveler, denied=denied, reason=reason)

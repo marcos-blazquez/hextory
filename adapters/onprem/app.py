@@ -1,8 +1,9 @@
-"""FastAPI application — on-prem HTTP bind (DES-0004-E).
+"""FastAPI application — on-prem HTTP bind (DES-0004-E / DES-0010).
 
 Routes:
   POST /runs
   GET  /runs/{id}
+  GET  /runs/{id}/journey
   POST /runs/{id}/resume
   GET  /health   (optional; no JWT)
   GET  /metrics  (Prometheus scrape; no JWT — DES-0006)
@@ -17,10 +18,14 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from adapters.onprem.auth import AuthPrincipal, require_jwt
+from adapters.onprem.journey import InflightCollector, JsonLogJourneySink
 from adapters.onprem.prometheus_metrics import PrometheusMetrics
 from adapters.onprem.wiring import build_gateway
 from adapters.traveler_summary import traveler_summary
+from src.domain.journey import build_journey_timeline, journey_timeline_json
 from src.gateway.request_gateway import RequestGateway, RunResult
+from src.ports.clock import Clock
+from src.ports.journey import FanoutJourney, JourneyPort
 from src.ports.metrics import MetricsPort
 
 
@@ -34,6 +39,13 @@ class RunRequestBody(BaseModel):
 def _result_response(result: RunResult) -> dict[str, Any]:
     body = traveler_summary(result.traveler, denied=result.denied, reason=result.reason)
     return body
+
+
+def _correlation_headers(result: RunResult) -> dict[str, str]:
+    cid = result.correlation_id or result.traveler.payload.get("_correlation_id")
+    if isinstance(cid, str) and cid:
+        return {"X-Correlation-Id": cid}
+    return {"X-Correlation-Id": result.traveler.traveler_id}
 
 
 def get_gateway(request: Request) -> RequestGateway:
@@ -51,6 +63,8 @@ def create_app(
     gateway: Optional[RequestGateway] = None,
     use_memory: bool = False,
     metrics: Optional[MetricsPort] = None,
+    journey: Optional[JourneyPort] = None,
+    clock: Optional[Clock] = None,
 ) -> FastAPI:
     """Application factory.
 
@@ -67,11 +81,27 @@ def create_app(
     elif isinstance(metrics, PrometheusMetrics):
         prom = metrics
 
+    collector = InflightCollector(clock=clock)
+    if prom is not None:
+        prom.registry.register(collector)
+
+    if journey is None:
+        journey = FanoutJourney(collector, JsonLogJourneySink())
+    elif collector not in getattr(journey, "_sinks", ()):
+        journey = FanoutJourney(journey, collector, JsonLogJourneySink())
+
     if gateway is None:
-        gateway, _ = build_gateway(use_memory=use_memory, metrics=metrics)
+        gateway, _ = build_gateway(
+            use_memory=use_memory,
+            metrics=metrics,
+            journey=journey,
+            inflight=collector.tracker,
+        )
     app.state.gateway = gateway
     app.state.metrics = metrics
     app.state.prometheus_metrics = prom
+    app.state.inflight_collector = collector
+    app.state.journey = journey
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -93,20 +123,43 @@ def create_app(
     @app.post("/runs")
     def create_run(
         body: RunRequestBody,
+        request: Request,
         gateway: RequestGateway = Depends(get_gateway),
         _principal: AuthPrincipal = Depends(require_jwt),
-    ) -> dict[str, Any]:
+    ) -> Response:
+        inbound = request.headers.get("X-Correlation-Id")
         result = gateway.run(
             workflow_id=body.workflow_id,
             sdd_id=body.sdd_id,
             payload=body.payload,
             idempotency_key=body.idempotency_key,
+            correlation_id=inbound,
         )
         # Gatekeeper denials are structured 403 (not 401 — that is JWT only).
         response = _result_response(result)
+        headers = _correlation_headers(result)
         if result.denied:
-            return JSONResponse(status_code=status.HTTP_403_FORBIDDEN, content=response)
-        return response
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content=response,
+                headers=headers,
+            )
+        return JSONResponse(status_code=status.HTTP_200_OK, content=response, headers=headers)
+
+    @app.get("/runs/{traveler_id}/journey")
+    def get_journey(
+        traveler_id: str,
+        gateway: RequestGateway = Depends(get_gateway),
+        _principal: AuthPrincipal = Depends(require_jwt),
+    ) -> dict[str, Any]:
+        traveler = gateway.status(traveler_id)
+        if traveler is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"traveler not found: {traveler_id}",
+            )
+        timeline = build_journey_timeline(traveler)
+        return journey_timeline_json(timeline)
 
     @app.get("/runs/{traveler_id}")
     def get_run(
@@ -128,7 +181,7 @@ def create_app(
         traveler_id: str,
         gateway: RequestGateway = Depends(get_gateway),
         _principal: AuthPrincipal = Depends(require_jwt),
-    ) -> dict[str, Any]:
+    ) -> Response:
         result = gateway.resume(traveler_id)
         if result is None:
             raise HTTPException(
@@ -136,9 +189,14 @@ def create_app(
                 detail=f"traveler not found: {traveler_id}",
             )
         response = _result_response(result)
+        headers = _correlation_headers(result)
         if result.denied:
-            return JSONResponse(status_code=status.HTTP_403_FORBIDDEN, content=response)
-        return response
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content=response,
+                headers=headers,
+            )
+        return JSONResponse(status_code=status.HTTP_200_OK, content=response, headers=headers)
 
     return app
 

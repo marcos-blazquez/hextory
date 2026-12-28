@@ -1,0 +1,62 @@
+# Hextory operated-observability alert rules (DES-0010-B / Q-OOB-5).
+# Thresholds live only in this file. Every rule carries severity, summary, runbook.
+
+groups:
+  - name: hextory.operated
+    rules:
+      - alert: HextoryGateFailureRate
+        expr: >
+          sum by (workflow_id)(rate(hextory_gate_denials_total[10m]))
+          /
+          clamp_min(
+            sum by (workflow_id)(rate(hextory_gate_denials_total[10m]) + rate(hextory_runs_accepted_total[10m])),
+            1e-9
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gate-failure rate above 50% for {{ $labels.workflow_id }}"
+          runbook: "Inspect Gatekeeper denials and SDD approval status; confirm callers send Approved sdd_id values."
+
+      - alert: HextoryQualityFailRate
+        expr: >
+          rate(hextory_quality_fail_total[15m])
+          /
+          clamp_min(rate(hextory_runs_accepted_total[15m]), 1e-9) > 0.3
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Quality-fail rate above 30%"
+          runbook: "Inspect quality FAIL travelers and rework loops; check station inputs and eval scorers."
+
+      - alert: HextoryTravelerStuck
+        expr: max by (workflow_id)(hextory_traveler_oldest_inflight_age_seconds) > 900
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Traveler in-flight longer than 15 minutes for {{ $labels.workflow_id }}"
+          runbook: "Fetch GET /runs/{id}/journey for in-flight travelers and resume or escalate per DES-0002."
+
+      - alert: HextoryRunErrorRate
+        expr: >
+          sum by (workflow_id)(rate(hextory_run_errors_total[10m]))
+          /
+          clamp_min(sum by (workflow_id)(rate(hextory_runs_accepted_total[10m])), 1e-9) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Run error rate above 5%"
+          runbook: "Inspect gateway/runner/checkpointer errors; observability sinks must not fail runs."
+
+      - alert: HextoryScrapeTargetDown
+        expr: up{job="hextory"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Hextory /metrics scrape target is down"
+          runbook: "Restore the on-prem API process and Compose network path to api:8080/metrics."
