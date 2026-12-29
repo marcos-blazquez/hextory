@@ -243,7 +243,7 @@ SAM stub: `adapters/aws/template.yaml` — do not `sam deploy` from CI; authoriz
 
 ## Contributing and CI
 
-See **[CONTRIBUTING.md](CONTRIBUTING.md)** for the design-doc gate, hexagonal rules, and testing layout.
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for the design-doc gate, hexagonal rules, and testing layout. Community participation follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 CI workflow (GitHub Actions, once the repo is hosted): [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — pytest + `scripts/ci_design_gates.py` + pinned `promtool` alert-rule tests. Locally:
 
@@ -289,6 +289,8 @@ Code-only contributions that bypass an Approved SDD will be rejected once public
 | [AWS operator notes](adapters/aws/README.md) | moto / LocalStack smoke, JWT env, uneployed SAM stub |
 | [Factory engine intent](docs/architecture/factory-engine-intent.md) | Historical intent; gate is DES-0002 **Approved** |
 | [CONTRIBUTING](CONTRIBUTING.md) | Design-doc gate, tests, CI on-ramp |
+| [Code of Conduct](CODE_OF_CONDUCT.md) | Contributor Covenant 2.1; contact via GitHub issues |
+| [Security policy](SECURITY.md) | Private reports via GitHub security advisories; supported version v0.1.x |
 | [SDD template](docs/design/TEMPLATE.md) | Start here for new workflows |
 
 ## License
