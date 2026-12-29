@@ -23,6 +23,8 @@ missing `sdd_id` → structured **403** denial (no assembly). Missing/invalid JW
 | `HEXTORY_JWT_ISSUER` | no | Optional `iss` claim check |
 | `HEXTORY_JWT_AUDIENCE` | no | Optional `aud` claim check |
 | `HEXTORY_DATABASE_URL` | yes (Compose / durable) | Postgres DSN |
+| `HEXTORY_ENV_PROFILES_FILE` | no | JSON Environment profiles for DES-0008/DES-0009 resolve |
+| `HEXTORY_ENV_PROFILES` | no | Inline JSON Environment profiles (same shape as the file) |
 | `HEXTORY_ONPREM_HOST` | no | Bind host (default `0.0.0.0`) |
 | `HEXTORY_ONPREM_PORT` | no | Bind port (default `8080`) |
 
@@ -43,6 +45,8 @@ curl -s -X POST http://localhost:8080/runs \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"sdd_id":"DES-0002","workflow_id":"starter_factory","payload":{"force_quality":"PASS"}}'
+# DES-0009: optional env_profile + payload.vars (resolve on create; resume uses checkpoint):
+# curl ... -d '{"sdd_id":"DES-0002","workflow_id":"starter_factory","env_profile":"staging","payload":{"vars":{"flow_greeting":"hi"},"prompt":"Say {{flow_greeting}} to {{region}}"}}'
 # DES-0007 linear quality gate (same Gatekeeper / traveler contract):
 # curl ... -d '{"sdd_id":"DES-0007","workflow_id":"linear_quality_gate","payload":{"force_quality":"PASS"}}'
 ```

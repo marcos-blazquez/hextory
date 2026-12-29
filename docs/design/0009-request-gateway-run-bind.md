@@ -4,24 +4,24 @@
 |---|---|
 | **Doc ID** | DES-0009 |
 | **Title** | RequestGateway run bind (consumer starts live factory runs) |
-| **Status** | Draft |
+| **Status** | **Approved** |
 | **Authors** | Cursor Cloud Agent (draft) |
-| **Reviewers (human)** | TBD — Marcos Blazquez (dual review not completed in this agent turn) |
-| **Reviewers (agent)** | TBD — Clark Bot (dual review not completed in this agent turn) |
+| **Reviewers (human)** | Marcos Blazquez (2026-12-29 — Approve, proposed defaults accepted) |
+| **Reviewers (agent)** | Clark Bot (2026-12-29 — checklist pass; see review record) |
 | **Created** | 2026-09-20 |
-| **Last updated** | 2026-09-20 |
+| **Last updated** | 2026-12-29 (dual Approve) |
 | **Related REQs** | REQ-0010 (hexagonal ports); REQ-0012 (traveler); REQ-0013 (gateway/interceptors); REQ-0020 (env + in-flow vars, DES-0008); proposed **REQ-0021** (public consumer run-start contract / Stations execute slice) |
 | **Supersedes** | none |
 | **Depends on** | [DES-0001](0001-hextory-vision.md) (**Approved**), [DES-0002](0002-factory-engine.md) (**Approved**), [DES-0004](0004-onprem-adapter.md) (**Approved**), [DES-0005](0005-aws-adapter.md) (**Approved**), [DES-0008](0008-env-and-flow-variables.md) (**Approved**) |
-| **Implementation** | **Not authorized** while Status is Draft — no new gateway fork, no consumer Studio wiring claimed as shipped from this Draft |
+| **Implementation** | **Authorized** for the first RequestGateway run-bind slice per §9 / §13 and the end-of-doc slice list — pre-run DES-0008 resolve on create, Q-RUN-1 merge, Q-RUN-2 resume, adapter wiring (local CLI / on-prem / AWS), TEST-RUN-* |
 
 ---
 
 ## 0. Document posture
 
-This SDD is a **thin Draft** for the **public run-start contract**: how a consumer Studio (or any HTTP / in-process client) starts a live factory run so Stations execute, with variables already resolved per DES-0008.
+This SDD (now **Approved**) is the design gate for the **public run-start contract**: how a consumer Studio (or any HTTP / in-process client) starts a live factory run so Stations execute, with variables already resolved per DES-0008.
 
-**Why Draft (not Approved):** dual human + agent review is mandatory. This agent turn authors the Draft only. **Do not treat this document as an implementation gate.**
+**Dual review complete (2026-12-29 America/Santiago).** Marcos Blazquez + Clark Bot **Approve**. §13 is green; the first implementation slice is authorized under the hard rules below. Q-RUN-1 / Q-RUN-2 proposed defaults are accepted as approved decisions.
 
 **Hard rules (must survive into any future build):**
 
@@ -55,7 +55,7 @@ Without a thin, dual-reviewed run-bind SDD:
 
 ### 1.3 Success definition
 
-- Dual review Approves (or requests changes) without re-litigating DES-0002 / DES-0008.
+- Dual review Approves (or requests changes) without re-litigating DES-0002 / DES-0008 (**done 2026-12-29**).
 - After Approval, consumer clients and agents can wire “resolve vars → `POST /runs`” without private execute APIs.
 - Stations-execute product slice cites this SDD for the public start-run contract.
 
@@ -68,7 +68,7 @@ Without a thin, dual-reviewed run-bind SDD:
 - Status-code and body semantics verified against `adapters/onprem` and `adapters/aws`.
 - Design decisions, acceptance criteria, TEST ID plan, gate criteria.
 
-**Out of scope:** see Explicit non-goals (§8). No implementation while Draft.
+**Out of scope:** see Explicit non-goals (§8). First-slice implementation is authorized while Status is **Approved** and §13 is green.
 
 ---
 
@@ -120,7 +120,9 @@ Hexagonal / ports & adapters. This SDD owns the **consumer-facing run bind** of 
 | **DES-0009-C** | Consumer path: **resolve binds → then `RequestGateway.run` / `POST /runs`** with `payload` including `vars` | Resolve only inside gateway after accept; skip resolve | Matches “vars already resolved” Studio start-run; still compatible with gateway-side seed from DES-0008 |
 | **DES-0009-D** | Status map (HTTP): **401** = adapter auth only; **403** = structured gateway denial (`RunResult.denied`); **404** = unknown traveler; **200** = accepted/completed result body (or status lookup). Auth never returns gate-shaped traveler denial | Fold auth into 403; invent 422 for gate | Verified in `adapters/onprem/app.py` + `adapters/aws/handlers.py` |
 | **DES-0009-E** | Auth principal is **adapter-local** (JWT bearer stub today); core RequestGateway stays identity-agnostic | Core hosted IdP SDK in `src/` | Keeps hexagonal core; IdP products are non-goals here |
-| **DES-0009-F** | Implementation deferred until Approved | Soft-allow Draft consumer wiring as “shipped contract” | Hard rule: Draft ≠ production posture for new bind code |
+| **DES-0009-F** | First-slice impl authorized after dual Approve | Soft-allow Draft consumer wiring as “shipped contract” | Hard rule: only Approved SDDs authorize production bind wiring |
+| **DES-0009-G** | On create, merge consumer `payload["vars"]` with adapter Environment using DES-0008-G (in-flow > Environment > defaults); **never wipe** client vars | Replace client vars with adapter env; skip gateway merge when client sent vars | Q-RUN-1 Approved 2026-12-29 |
+| **DES-0009-H** | Variable resolve applies on **create** (`RequestGateway.run` / `POST /runs`) only; **resume** uses the checkpointed traveler payload | Re-resolve on every resume | Q-RUN-2 Approved 2026-12-29 |
 
 ---
 
@@ -235,7 +237,7 @@ Forbidden in `src/`:
 |---|---|
 | `adapters/onprem` | FastAPI routes already implement the HTTP bind (DES-0004-E) |
 | `adapters/aws` | Lambda handlers already implement the same semantic ops (DES-0005-D) |
-| `adapters/local` CLI | In-process `RequestGateway.run` parity |
+| `adapters/local` CLI | In-process `RequestGateway.run` parity; wire `VariableResolverPort` + Environment source; `--env-profile` / `--var` |
 | Consumer Studio | **After Approval:** call resolve → HTTP/in-process run bind; no private engine |
 
 ### 5.3 Algorithms & policies
@@ -243,7 +245,8 @@ Forbidden in `src/`:
 | Policy | Rule |
 |---|---|
 | Authority | Only RequestGateway starts/resumes runs |
-| Pre-run vars | Consumer SHOULD call `VariableResolverPort` so `payload["vars"]` is effective before `run` |
+| Pre-run vars | On **create**, `VariableResolverPort` merges consumer `payload["vars"]` with adapter Environment (DES-0008-G / DES-0009-G) and resolves station-input templates **before** any node. Undefined bind → fail closed. Secret-backed values are redacted in `payload["vars"]` snapshots and resolve errors. |
+| Resume vars | Resume does **not** re-resolve; it uses the checkpointed traveler payload (DES-0009-H) |
 | Gatekeeper | Unchanged — missing / non-Approved `sdd_id` → deny |
 | Auth vs deny | 401 ≠ 403; adapters must keep that split |
 | Idempotency | Honor `idempotency_key` when provided (existing interceptor) |
@@ -296,7 +299,7 @@ $ # Draft / missing sdd_id → 403 traveler denial body
 
 ## 9. Acceptance criteria for agent implementation
 
-Concrete, testable criteria. Agents may implement **only after** gate criteria (§13) are green (Status **Approved**).
+Concrete, testable criteria. Status is **Approved** and §13 is green (2026-12-29).
 
 | ID | Criterion | Verification method |
 |---|---|---|
@@ -331,25 +334,25 @@ Reviewers must check each item. Architecture-critical items require **human** si
 
 | # | Check | Human | Agent | Critical? |
 |---|---|---|---|---|
-| 1 | Goals and non-goals are clear and consistent | ☐ | ☐ | Yes |
-| 2 | Architecture fits hexagonal / factory rules; RequestGateway remains sole run authority; no Gatekeeper fork | ☐ | ☐ | Yes |
-| 3 | Interfaces and failure modes specified; 401 ≠ 403 ≠ 404 | ☐ | ☐ | Yes |
-| 4 | Acceptance criteria are testable | ☐ | ☐ | Yes |
-| 5 | Traceability IDs are complete and unique | ☐ | ☐ | Yes |
-| 6 | Gate criteria are unambiguous | ☐ | ☐ | Yes |
-| 7 | Security / privacy / compliance touched? (auth principal, payload vars) | ☐ | ☐ | Yes |
-| 8 | Glossary terms used consistently | ☐ | ☐ | No |
-| 9 | Visuals / diagrams present or explicitly deferred | ☐ | ☐ | No |
-| 10 | No implementation leakage; no private product names | ☐ | ☐ | Yes |
-| 11 | VariableResolverPort ordered **before** gateway run in consumer path | ☐ | ☐ | Yes |
-| 12 | HTTP bind matches existing on-prem / AWS adapters (no third map) | ☐ | ☐ | Yes |
+| 1 | Goals and non-goals are clear and consistent | ☑ | ☑ | Yes |
+| 2 | Architecture fits hexagonal / factory rules; RequestGateway remains sole run authority; no Gatekeeper fork | ☑ | ☑ | Yes |
+| 3 | Interfaces and failure modes specified; 401 ≠ 403 ≠ 404 | ☑ | ☑ | Yes |
+| 4 | Acceptance criteria are testable | ☑ | ☑ | Yes |
+| 5 | Traceability IDs are complete and unique | ☑ | ☑ | Yes |
+| 6 | Gate criteria are unambiguous | ☑ | ☑ | Yes |
+| 7 | Security / privacy / compliance touched? (auth principal, payload vars) | ☑ | ☑ | Yes |
+| 8 | Glossary terms used consistently | ☑ | ☑ | No |
+| 9 | Visuals / diagrams present or explicitly deferred | ☑ | ☑ | No |
+| 10 | No implementation leakage; no private product names | ☑ | ☑ | Yes |
+| 11 | VariableResolverPort ordered **before** gateway run in consumer path | ☑ | ☑ | Yes |
+| 12 | HTTP bind matches existing on-prem / AWS adapters (no third map) | ☑ | ☑ | Yes |
 
 **Sign-off**
 
 | Role | Name | Date | Decision |
 |---|---|---|---|
-| Human reviewer | | | Approve / Changes requested |
-| Agent reviewer | | | Approve / Changes requested |
+| Human reviewer | Marcos Blazquez | 2026-12-29 America/Santiago | **Approve** |
+| Agent reviewer | Clark Bot | 2026-12-29 America/Santiago | **Approve** |
 
 ---
 
@@ -357,11 +360,11 @@ Reviewers must check each item. Architecture-critical items require **human** si
 
 | REQ ID | Description | DES IDs | TEST IDs | IMPL notes (post-approval) |
 |---|---|---|---|---|
-| REQ-0021 (proposed) | Public consumer run-start / Stations-execute bind | DES-0009-A…F | TEST-RUN-01…07 | |
-| REQ-0013 | Gateway + interceptors + gatekeeper | DES-0009-A, D | TEST-RUN-03, TEST-RUN-06 | |
-| REQ-0010 | Hexagonal ports | DES-0009-A, E | TEST-RUN-01 | |
-| REQ-0012 | DigitalTraveler; no core fork | DES-0009 | TEST-RUN-02 | |
-| REQ-0020 | Env + in-flow vars before/with run envelope | DES-0008 + DES-0009-C | TEST-RUN-05 | |
+| REQ-0021 (proposed) | Public consumer run-start / Stations-execute bind | DES-0009-A…H | TEST-RUN-01…07 | first slice: adapter wiring + TEST-RUN-* |
+| REQ-0013 | Gateway + interceptors + gatekeeper | DES-0009-A, D | TEST-RUN-03, TEST-RUN-06 | RequestGateway remains sole run authority |
+| REQ-0010 | Hexagonal ports | DES-0009-A, E | TEST-RUN-01 | no `FactoryRunPort`; `src/` stays adapter-free |
+| REQ-0012 | DigitalTraveler; no core fork | DES-0009 | TEST-RUN-02 | traveler `@0.1` unchanged; additive `payload["vars"]` |
+| REQ-0020 | Env + in-flow vars before/with run envelope | DES-0008 + DES-0009-C/G/H | TEST-RUN-05 | merge on create; resume uses checkpoint |
 
 IDs must remain stable once Approved. New work gets new IDs; do not reuse.
 
@@ -371,18 +374,18 @@ IDs must remain stable once Approved. New work gets new IDs; do not reuse.
 
 All of the following must be true:
 
-- [ ] Status is **Approved** (both human and agent reviews recorded).
-- [ ] All **Critical** checklist items signed off by a human.
-- [ ] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
-- [ ] Non-goals and failure/rework policy are non-empty and specific.
-- [ ] Acceptance criteria are binary/testable (no vague “should be good”).
-- [ ] No open blocking questions in §15 (or each has an approved interim decision).
-- [ ] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists).
-- [ ] `config/sdd_status.json` lists `"DES-0009": "Approved"` matching the Status cell.
+- [x] Status is **Approved** (both human and agent reviews recorded).
+- [x] All **Critical** checklist items signed off by a human.
+- [x] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
+- [x] Non-goals and failure/rework policy are non-empty and specific.
+- [x] Acceptance criteria are binary/testable (no vague “should be good”).
+- [x] No open blocking questions in §15 (or each has an approved interim decision) — **Q-RUN-1 / Q-RUN-2 accepted as approved decisions** (Marcos + Clark, 2026-12-29); soft Q-RUN-3 remains open.
+- [x] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists) — README / CONTRIBUTING / `config/sdd_status.json` updated.
+- [x] `config/sdd_status.json` lists `"DES-0009": "Approved"` matching the Status cell.
 
 **Only when every box is checked may agents generate implementation for new bind code under this SDD.**
 
-**Current state:** Status is **Draft** — §13 is **not** green. Dual review required. Do not implement from this Draft.
+**Current state:** Status is **Approved** — §13 is **green**. First-slice RequestGateway run bind is authorized.
 
 ---
 
@@ -405,8 +408,8 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 
 | ID | Question | Owner | Due | Resolution |
 |---|---|---|---|---|
-| **Q-RUN-1** | May gateway-side DES-0008 seed remain mandatory even when consumer already sent effective `payload["vars"]`? | Dual review | Before Approval (or accept interim) | Soft interim proposal: **merge** consumer `vars` with adapter env using DES-0008-G precedence; do not wipe client vars |
-| **Q-RUN-2** | Should resume require the same pre-run resolve step, or only create (`POST /runs`)? | Dual review | Before Approval | Soft interim: resolve applies to **create**; resume uses checkpointed traveler payload |
+| **Q-RUN-1** | May gateway-side DES-0008 seed remain mandatory even when consumer already sent effective `payload["vars"]`? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-29):** merge consumer `payload["vars"]` with adapter env using DES-0008-G precedence (never wipe client vars) |
+| **Q-RUN-2** | Should resume require the same pre-run resolve step, or only create (`POST /runs`)? | Dual review | Before Approval | **Approved (2026-12-29):** resolve applies on create (`POST /runs`) only; resume uses the checkpointed traveler payload |
 | Q-RUN-3 | Expose a documented Python Protocol alias (name-only) that simply describes RequestGateway methods for typed consumers? | Dual review | Post-MVP | Soft — prefer documenting RequestGateway directly (DES-0009-A) |
 
 ---
@@ -416,6 +419,7 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | Date | Author | Change |
 |---|---|---|
 | 2026-09-20 | Cursor Cloud Agent | Initial **Draft**: RequestGateway run bind; resolve-then-start; HTTP 401/403/404 parity with on-prem + AWS; dual review pending; no Approval claimed |
+| 2026-12-29 | Marcos Blazquez + Clark Bot | Dual review → **Approved**; Q-RUN-1/2 proposed defaults accepted as approved decisions; §13 green; first RequestGateway run-bind slice authorized |
 
 ---
 
@@ -451,11 +455,20 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | TEST-RUN-06 | Gatekeeper still denies non-Approved workflow SDDs |
 | TEST-RUN-07 | Behavior module uses Given/When/Then structure |
 
-### First implementation slice (only after Approval)
+### First implementation slice (authorized after Approval)
 
-§13 must be green. Follow-up implementation (separate from this Draft) may:
+§13 is green. The authorized first slice:
 
-1. Add consumer-facing docs / examples that call resolve → `POST /runs` / `RequestGateway.run`.
-2. Add TEST-RUN-01…07 (mostly adapter/behavior parity; avoid duplicating DES-0008 VAR tests).
-3. Optionally clarify gateway merge when client already supplied `payload["vars"]` (Q-RUN-1).
-4. Do **not** implement Studio UI; do **not** add a hosted IdP to core; do **not** fork Gatekeeper; do **not** invent `FactoryRunPort`.
+1. Keep **RequestGateway** as the sole inbound run authority (`run` / `status` / `resume`); do not invent `FactoryRunPort`.
+2. On **create** (`RequestGateway.run` / `POST /runs`): DES-0008 `VariableResolverPort` merge + resolve **before** any node. Merge consumer `payload["vars"]` with adapter Environment using DES-0008-G (Q-RUN-1); never wipe client vars.
+3. Fail closed on undefined binds / unknown env profiles; redact secret-backed values in `payload["vars"]` snapshots and resolve errors.
+4. **Resume** uses the checkpointed traveler payload and does not re-resolve (Q-RUN-2).
+5. Wire the resolver on local CLI, `adapters/onprem`, and `adapters/aws`. HTTP binds keep the existing 401 / 403 / 404 map and accept `payload` (including `vars`) plus optional `env_profile`.
+6. Add TEST-RUN-01…07 (behavior tests use Given/When/Then narratives). Avoid duplicating DES-0008 VAR unit tests.
+7. Do **not** implement Studio UI; do **not** add a hosted IdP to core; do **not** fork Gatekeeper; do **not** invent `FactoryRunPort`; do **not** change `hextory.digital_traveler@0.1`.
+
+---
+
+## Review records
+
+Dual Approval recorded: human Approve (Marcos Blazquez, 2026-12-29 America/Santiago — proposed defaults accepted) + agent Approve (Clark Bot, 2026-12-29 America/Santiago — checklist pass; [DES-0009-agent-review-20261229.md](reviews/DES-0009-agent-review-20261229.md)). Q-RUN-1 / Q-RUN-2 proposed defaults accepted as approved decisions. §13 is green; the first RequestGateway run-bind slice is authorized.

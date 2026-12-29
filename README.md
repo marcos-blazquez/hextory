@@ -4,7 +4,7 @@
 
 Instead of humans line-reading every pull request, **every workflow requires a Software Design Document (SDD)** that humans *and* agents review and approve. Code generation and implementation are **gated** on that approved design. Agents implement; design docs carry the shared contract.
 
-> Status: **First-slice scaffold**. Vision [DES-0001](docs/design/0001-hextory-vision.md), factory engine [DES-0002](docs/design/0002-factory-engine.md), on-prem adapter [DES-0004](docs/design/0004-onprem-adapter.md), AWS adapter [DES-0005](docs/design/0005-aws-adapter.md), factory observability [DES-0006](docs/design/0006-factory-observability.md), linear quality gate workflow [DES-0007](docs/design/0007-linear-quality-gate.md) (`linear_quality_gate`), env + in-flow variables [DES-0008](docs/design/0008-env-and-flow-variables.md) (`VariableResolverPort`), operated observability [DES-0010](docs/design/0010-operated-observability.md) (scrape, alerts-as-code, traveler journeys), and ExternalJobPort [DES-0011](docs/design/0011-external-job-port.md) are **Approved**. Local vertical slice (`src/` + `adapters/local` + `tests/`) is in tree; on-prem first slice (`adapters/onprem` FastAPI + Postgres checkpointer + Compose) is in tree; AWS first slice (`adapters/aws` Lambda + DynamoDB/moto) is in tree; factory observability (DES-0006 MetricsPort + `/metrics`) is in tree. DES-0008 first-slice `VariableResolverPort` (plain `{{name}}` resolve at run accept, local Environment source, [JSON Schema contract](docs/contracts/variable-resolver-0.1.schema.json)) is in tree. [DES-0003](docs/design/0003-workflow-studio.md) (Hextory Studio UI) remains **Draft ideation only**. DES-0007 first-slice `linear_quality_gate` (intake → quality → packaging; FAIL escalates, `max_rework=0`) is in tree. [DES-0009](docs/design/0009-request-gateway-run-bind.md) (RequestGateway run bind / consumer starts live runs) is **Draft** pending dual review — not an implementation gate. DES-0010 first-slice operated observability (scrape, alerts-as-code, traveler journeys, AWS EMF) is in tree. DES-0011 first-slice `ExternalJobPort` is Authorized (impl follow-up). See the [maturity scorecard](docs/maturity/SCORECARD.md).
+> Status: **First-slice scaffold**. Vision [DES-0001](docs/design/0001-hextory-vision.md), factory engine [DES-0002](docs/design/0002-factory-engine.md), on-prem adapter [DES-0004](docs/design/0004-onprem-adapter.md), AWS adapter [DES-0005](docs/design/0005-aws-adapter.md), factory observability [DES-0006](docs/design/0006-factory-observability.md), linear quality gate workflow [DES-0007](docs/design/0007-linear-quality-gate.md) (`linear_quality_gate`), env + in-flow variables [DES-0008](docs/design/0008-env-and-flow-variables.md) (`VariableResolverPort`), RequestGateway run bind [DES-0009](docs/design/0009-request-gateway-run-bind.md) (consumer starts live factory runs), operated observability [DES-0010](docs/design/0010-operated-observability.md) (scrape, alerts-as-code, traveler journeys), and ExternalJobPort [DES-0011](docs/design/0011-external-job-port.md) are **Approved**. Local vertical slice (`src/` + `adapters/local` + `tests/`) is in tree; on-prem first slice (`adapters/onprem` FastAPI + Postgres checkpointer + Compose) is in tree; AWS first slice (`adapters/aws` Lambda + DynamoDB/moto) is in tree; factory observability (DES-0006 MetricsPort + `/metrics`) is in tree. DES-0008 first-slice `VariableResolverPort` (plain `{{name}}` resolve at run accept, local Environment source, [JSON Schema contract](docs/contracts/variable-resolver-0.1.schema.json)) is in tree. [DES-0003](docs/design/0003-workflow-studio.md) (Hextory Studio UI) remains **Draft ideation only**. DES-0007 first-slice `linear_quality_gate` (intake → quality → packaging; FAIL escalates, `max_rework=0`) is in tree. DES-0009 first-slice RequestGateway run bind (pre-run resolve on create, merge consumer `payload["vars"]` with adapter env, resume from checkpoint) is in tree. DES-0010 first-slice operated observability (scrape, alerts-as-code, traveler journeys, AWS EMF) is in tree. DES-0011 first-slice `ExternalJobPort` is Authorized (impl follow-up). See the [maturity scorecard](docs/maturity/SCORECARD.md).
 
 ## Dark-factory thesis
 
@@ -98,6 +98,14 @@ CLI smoke (Approved synthetic run → shipped):
 ```bash
 python -m adapters.local.cli run --sdd DES-0002 --workflow starter_factory --force-quality PASS
 # or, after install: hextory run --sdd DES-0002 --workflow starter_factory --force-quality PASS
+```
+
+RequestGateway run bind (DES-0009): resolve Environment + in-flow vars on **create**, then start the run. Resume uses the checkpointed traveler payload.
+
+```bash
+python -m adapters.local.cli run --sdd DES-0002 --workflow starter_factory \
+  --env-profile staging --env-profiles-file ./env-profiles.json \
+  --var flow_greeting=hi --force-quality PASS --memory
 ```
 
 Linear quality gate (DES-0007; FAIL escalates on the first quality FAIL, no rework loop):
@@ -282,7 +290,7 @@ Code-only contributions that bypass an Approved SDD will be rejected once public
 | [Factory observability SDD (0006)](docs/design/0006-factory-observability.md) | Gate-denial metrics + Prometheus `/metrics` + Grafana-as-code (**Approved**; first slice in tree) |
 | [Linear quality gate SDD (0007)](docs/design/0007-linear-quality-gate.md) | Second concrete workflow (`linear_quality_gate`) — **Approved**; first slice in tree |
 | [Env + flow variables SDD (0008)](docs/design/0008-env-and-flow-variables.md) | Environment + in-flow vars (`{{var}}` / `VariableResolverPort`) — **Approved**; first slice authorized (impl follow-up) |
-| [RequestGateway run bind SDD (0009)](docs/design/0009-request-gateway-run-bind.md) | Consumer starts live factory runs (resolve → `POST /runs`) — **Draft**; dual review pending |
+| [RequestGateway run bind SDD (0009)](docs/design/0009-request-gateway-run-bind.md) | Consumer starts live factory runs (resolve → `POST /runs`) — **Approved**; first slice in tree |
 | [Operated observability SDD (0010)](docs/design/0010-operated-observability.md) | Real scrape + alert rules as code + traveler-journey tracking + AWS metrics wiring (extends DES-0006) — **Approved**; first slice in tree |
 | [ExternalJobPort SDD (0011)](docs/design/0011-external-job-port.md) | Provider-agnostic external jobs (start / poll / fetch_logs / cancel, timeouts, redaction, fake adapter) — **Approved**; first slice authorized (impl follow-up) |
 | [On-prem operator notes](adapters/onprem/README.md) | Compose smoke, JWT/DSN env, curl examples |
