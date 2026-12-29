@@ -43,3 +43,7 @@ htmlcov/
 
 # Hextory local file store (travelers + FAIL artifacts)
 .hextory/
+
+# ub-mode tool scratch (not a CI gate)
+.metrics/
+target/
