@@ -1,0 +1,433 @@
+{
+  "schema": "hextory.station_kind@0.1",
+  "description": "Shared test vectors for DES-0012 station-kind catalog documents. schema_valid=true documents MUST validate against station-kind-0.1.schema.json; schema_valid=false documents MUST be rejected. Runtime export and form rendering are first-slice work after Approval.",
+  "vectors": [
+    {
+      "id": "VEC-01",
+      "description": "seed catalog with five kinds; no presentation fields",
+      "schema_valid": true,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "kinds": [
+          {
+            "schema": "hextory.station_kind@0.1",
+            "id": "assembly",
+            "display_name": "Assembly",
+            "description": "Produce or transform artifacts for the traveler.",
+            "config_fields": [],
+            "outcomes": [
+              { "id": "pass", "label": "Pass", "routing_decision": "pass" }
+            ],
+            "backed_by": { "department": "assembly", "callable": "run_assembly", "port": "LlmPort" }
+          },
+          {
+            "schema": "hextory.station_kind@0.1",
+            "id": "quality",
+            "display_name": "Quality",
+            "description": "Evaluate acceptance; PASS continues, FAIL reworks or escalates.",
+            "config_fields": [
+              {
+                "key": "max_rework",
+                "type": "int",
+                "default": 3,
+                "min": 0,
+                "max": 100,
+                "required": false,
+                "help": "FAIL count at which quality escalates instead of reworking.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "stop_on_repeated_defect",
+                "type": "bool",
+                "default": false,
+                "required": false,
+                "help": "Escalate when the latest two FAIL reports share the same defect code.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "non_retryable_codes",
+                "type": "string_list",
+                "default": [],
+                "required": false,
+                "help": "Defect codes that escalate immediately without rework.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "eval_port",
+                "type": "string",
+                "default": "",
+                "required": false,
+                "help": "EvalPort binding id. Empty keeps eval scoring off.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              }
+            ],
+            "outcomes": [
+              { "id": "pass", "label": "Pass", "routing_decision": "pass", "quality_result": "PASS" },
+              { "id": "rework", "label": "Rework", "routing_decision": "rework", "quality_result": "FAIL" },
+              {
+                "id": "escalate",
+                "label": "Escalate",
+                "routing_decision": "escalate",
+                "quality_result": "FAIL",
+                "rework_stop_reason": "exhausted"
+              }
+            ],
+            "backed_by": { "department": "quality", "callable": "run_quality", "port": "EvalPort" }
+          },
+          {
+            "schema": "hextory.station_kind@0.1",
+            "id": "packaging",
+            "display_name": "Packaging",
+            "description": "Emit the shippable bundle and manifest after quality PASS.",
+            "config_fields": [],
+            "outcomes": [
+              { "id": "ship", "label": "Ship", "routing_decision": "ship" }
+            ],
+            "backed_by": { "department": "packaging", "callable": "run_packaging" }
+          },
+          {
+            "schema": "hextory.station_kind@0.1",
+            "id": "external_job",
+            "display_name": "External job",
+            "description": "Start, poll, and map a long-running external job to a station outcome.",
+            "config_fields": [
+              {
+                "key": "kind",
+                "type": "string",
+                "default": "",
+                "required": true,
+                "help": "Opaque job kind passed to ExternalJobPort.start.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "mode",
+                "type": "enum",
+                "default": "await",
+                "enum_values": ["await", "start_only"],
+                "required": false,
+                "help": "await polls to a terminal state; start_only records the handle and continues.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "cancel_on_timeout",
+                "type": "bool",
+                "default": true,
+                "required": false,
+                "help": "Cancel the job when the kernel deadline expires.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "deadline_s",
+                "type": "int",
+                "default": 1800,
+                "min": 1,
+                "max": 86400,
+                "required": false,
+                "help": "Overall job budget in seconds from start.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "queue_timeout_s",
+                "type": "int",
+                "default": 600,
+                "min": 0,
+                "max": 86400,
+                "required": false,
+                "help": "Seconds allowed in queued before timed_out.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "run_timeout_s",
+                "type": "int",
+                "default": 1800,
+                "min": 0,
+                "max": 86400,
+                "required": false,
+                "help": "Seconds allowed in running; unset means deadline_s.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "log_tail_lines",
+                "type": "int",
+                "default": 200,
+                "min": 0,
+                "max": 2000,
+                "required": false,
+                "help": "Tail length for fetch_logs and the masked failure tail.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "log_mode",
+                "type": "enum",
+                "default": "tail",
+                "enum_values": ["none", "tail", "full"],
+                "required": false,
+                "help": "How much job log to fetch after the job ends.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "secret_refs",
+                "type": "string_list",
+                "default": [],
+                "required": false,
+                "help": "Secret names resolved inside the adapter; values never enter the catalog.",
+                "advanced": true,
+                "secret_ref_allowed": true
+              }
+            ],
+            "outcomes": [
+              { "id": "success", "label": "Success", "routing_decision": "pass", "station_outcome": "success" },
+              { "id": "failure", "label": "Failure", "routing_decision": "rework", "station_outcome": "failure" },
+              { "id": "error", "label": "Error", "routing_decision": "escalate", "station_outcome": "error" }
+            ],
+            "backed_by": { "department": "external_job", "callable": "run_external_job_station", "port": "ExternalJobPort" }
+          },
+          {
+            "schema": "hextory.station_kind@0.1",
+            "id": "human_review",
+            "display_name": "Human review",
+            "description": "Pause the run until a reviewer approves, requests rework, or rejects.",
+            "config_fields": [
+              {
+                "key": "instructions",
+                "type": "string",
+                "default": "",
+                "required": false,
+                "help": "Prompt shown to the reviewer. Secret values are redacted.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "deadline_s",
+                "type": "int",
+                "default": 86400,
+                "min": 1,
+                "max": 604800,
+                "required": false,
+                "help": "Seconds to wait for a decision before the review times out.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "assignee",
+                "type": "string",
+                "default": "",
+                "required": false,
+                "help": "Optional reviewer identity hint. Empty means unassigned.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "role",
+                "type": "string",
+                "default": "",
+                "required": false,
+                "help": "Optional reviewer role hint when assignee is empty.",
+                "advanced": false,
+                "secret_ref_allowed": false
+              },
+              {
+                "key": "rework_node",
+                "type": "string",
+                "default": "assembly",
+                "required": false,
+                "help": "Node id to resume on when the reviewer requests rework.",
+                "advanced": true,
+                "secret_ref_allowed": false
+              }
+            ],
+            "outcomes": [
+              { "id": "approve", "label": "Approve", "routing_decision": "pass", "review_decision": "approve" },
+              { "id": "rework", "label": "Rework", "routing_decision": "rework", "review_decision": "rework" },
+              { "id": "reject", "label": "Reject", "routing_decision": "escalate", "review_decision": "reject" }
+            ],
+            "backed_by": { "department": "human_review", "callable": "run_human_review", "port": "HumanReviewPort" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "VEC-02",
+      "description": "node instance with optional description and quality config",
+      "schema_valid": true,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "node_id": "quality",
+        "kind": "quality",
+        "description": "Gate assembled work against the Approved SDD acceptance criteria.",
+        "config": {
+          "max_rework": 3,
+          "stop_on_repeated_defect": false,
+          "non_retryable_codes": [],
+          "eval_port": ""
+        }
+      }
+    },
+    {
+      "id": "VEC-03",
+      "description": "legacy-shaped node instance may omit description and config",
+      "schema_valid": true,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "node_id": "assembly",
+        "kind": "assembly"
+      }
+    },
+    {
+      "id": "VEC-04",
+      "description": "human_review instance with assignee and role hints",
+      "schema_valid": true,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "node_id": "legal_review",
+        "kind": "human_review",
+        "description": "Hold shipment until a named reviewer decides.",
+        "config": {
+          "instructions": "Confirm the ship manifest matches the Approved SDD.",
+          "deadline_s": 86400,
+          "assignee": "reviewer-1",
+          "role": "release_approver",
+          "rework_node": "assembly"
+        }
+      }
+    },
+    {
+      "id": "VEC-05",
+      "description": "kind missing display_name is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "id": "assembly",
+        "description": "Produce or transform artifacts for the traveler.",
+        "config_fields": [],
+        "outcomes": [
+          { "id": "pass", "label": "Pass", "routing_decision": "pass" }
+        ],
+        "backed_by": { "department": "assembly", "callable": "run_assembly" }
+      }
+    },
+    {
+      "id": "VEC-06",
+      "description": "presentation field color is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "id": "assembly",
+        "display_name": "Assembly",
+        "description": "Produce or transform artifacts for the traveler.",
+        "color": "#336699",
+        "config_fields": [],
+        "outcomes": [
+          { "id": "pass", "label": "Pass", "routing_decision": "pass" }
+        ],
+        "backed_by": { "department": "assembly", "callable": "run_assembly" }
+      }
+    },
+    {
+      "id": "VEC-07",
+      "description": "enum field without enum_values is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "id": "external_job",
+        "display_name": "External job",
+        "description": "Start, poll, and map a long-running external job to a station outcome.",
+        "config_fields": [
+          {
+            "key": "mode",
+            "type": "enum",
+            "default": "await",
+            "required": false,
+            "help": "await polls to a terminal state; start_only records the handle and continues.",
+            "advanced": false,
+            "secret_ref_allowed": false
+          }
+        ],
+        "outcomes": [
+          { "id": "success", "label": "Success", "routing_decision": "pass" }
+        ],
+        "backed_by": { "department": "external_job", "callable": "run_external_job_station", "port": "ExternalJobPort" }
+      }
+    },
+    {
+      "id": "VEC-08",
+      "description": "unknown field type is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "id": "quality",
+        "display_name": "Quality",
+        "description": "Evaluate acceptance; PASS continues, FAIL reworks or escalates.",
+        "config_fields": [
+          {
+            "key": "max_rework",
+            "type": "integer",
+            "default": 3,
+            "required": false,
+            "help": "FAIL count at which quality escalates instead of reworking.",
+            "advanced": false,
+            "secret_ref_allowed": false
+          }
+        ],
+        "outcomes": [
+          { "id": "pass", "label": "Pass", "routing_decision": "pass" }
+        ],
+        "backed_by": { "department": "quality", "callable": "run_quality" }
+      }
+    },
+    {
+      "id": "VEC-09",
+      "description": "outcome missing human label is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "id": "packaging",
+        "display_name": "Packaging",
+        "description": "Emit the shippable bundle and manifest after quality PASS.",
+        "config_fields": [],
+        "outcomes": [
+          { "id": "ship", "routing_decision": "ship" }
+        ],
+        "backed_by": { "department": "packaging", "callable": "run_packaging" }
+      }
+    },
+    {
+      "id": "VEC-10",
+      "description": "secret_ref_allowed on a bool field is rejected",
+      "schema_valid": false,
+      "document": {
+        "schema": "hextory.station_kind@0.1",
+        "id": "quality",
+        "display_name": "Quality",
+        "description": "Evaluate acceptance; PASS continues, FAIL reworks or escalates.",
+        "config_fields": [
+          {
+            "key": "stop_on_repeated_defect",
+            "type": "bool",
+            "default": false,
+            "required": false,
+            "help": "Escalate when the latest two FAIL reports share the same defect code.",
+            "advanced": true,
+            "secret_ref_allowed": true
+          }
+        ],
+        "outcomes": [
+          { "id": "pass", "label": "Pass", "routing_decision": "pass" }
+        ],
+        "backed_by": { "department": "quality", "callable": "run_quality" }
+      }
+    }
+  ]
+}
