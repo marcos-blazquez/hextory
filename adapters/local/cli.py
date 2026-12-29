@@ -45,6 +45,7 @@ from adapters.local.memory_checkpointer import MemoryCheckpointer
 from adapters.local.journey_dump import dump_journey
 from adapters.local.metrics_dump import dump_metrics
 from adapters.local.sdd_status_reader import LocalSddStatusReader
+from adapters.local.variable_source import default_variable_wiring
 from adapters.observability.otlp_exporter import (
     OtlpExportError,
     encode_otlp_json,
@@ -70,6 +71,7 @@ from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
 from src.ports.llm import LlmPort, NullLlm
 from src.ports.journey import InflightTracker, InMemoryJourney, JourneyPort
 from src.ports.metrics import InMemoryMetrics, MetricsPort
+from src.ports.variable_resolver import EnvironmentSource, VariableResolverPort
 
 
 def _repo_root() -> Path:
@@ -112,6 +114,9 @@ def build_gateway(
     eval_port: Optional[EvalPort] = None,
     journey: Optional[JourneyPort] = None,
     inflight: Optional[InflightTracker] = None,
+    variable_resolver: Optional[VariableResolverPort] = None,
+    environment_source: Optional[EnvironmentSource] = None,
+    env_profiles_file: Optional[str] = None,
 ) -> tuple[RequestGateway, Checkpointer]:
     """Wire Gatekeeper + starter registry + checkpointer + optional GraphRunner/LLM.
 
@@ -154,6 +159,11 @@ def build_gateway(
         idem = FileIdempotencyStore(resolved_store)
 
     selected = runner if runner is not None else resolve_runner(runtime)
+    resolver, env_source = default_variable_wiring(
+        variable_resolver=variable_resolver,
+        environment_source=environment_source,
+        profiles_file=env_profiles_file,
+    )
     gateway = RequestGateway(
         gatekeeper=gatekeeper,
         registry=registry,
@@ -163,6 +173,8 @@ def build_gateway(
         metrics=metrics,
         journey=journey,
         inflight=inflight,
+        variable_resolver=resolver,
+        environment_source=env_source,
     )
     return gateway, cp
 
@@ -213,6 +225,19 @@ def _deny_reason(traveler: Any) -> str:
     return ""
 
 
+def _parse_cli_vars(pairs: list[str]) -> dict[str, str]:
+    parsed: dict[str, str] = {}
+    for item in pairs:
+        if "=" not in item:
+            raise SystemExit(f"invalid --var {item!r}; expected NAME=VALUE")
+        name, value = item.split("=", 1)
+        name = name.strip()
+        if not name:
+            raise SystemExit(f"invalid --var {item!r}; expected NAME=VALUE")
+        parsed[name] = value
+    return parsed
+
+
 def _store_dir_from_args(args: argparse.Namespace, root: Path) -> Path:
     if getattr(args, "store_dir", None):
         return Path(args.store_dir)
@@ -242,6 +267,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     eval_port: Optional[EvalPort] = None
     if getattr(args, "eval", False):
         eval_port = DeterministicEval(default_scorers())
+    env_profiles_file = getattr(args, "env_profiles_file", None)
     if args.memory:
         gateway, _ = build_gateway(
             root=root,
@@ -251,6 +277,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             metrics=metrics,
             eval_port=eval_port,
             journey=journey,
+            env_profiles_file=env_profiles_file,
         )
     else:
         gateway, _ = build_gateway(
@@ -261,6 +288,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             metrics=metrics,
             eval_port=eval_port,
             journey=journey,
+            env_profiles_file=env_profiles_file,
         )
     payload: dict[str, Any] = {}
     if args.payload:
@@ -273,6 +301,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         payload["llm_assist"] = True
     if getattr(args, "timeout_seconds", None) is not None:
         payload["timeout_seconds"] = args.timeout_seconds
+    inline_vars = _parse_cli_vars(getattr(args, "var", None) or [])
+    if inline_vars:
+        existing = payload.get("vars") if isinstance(payload.get("vars"), dict) else {}
+        payload["vars"] = {**existing, **inline_vars}
 
     result = gateway.run(
         workflow_id=args.workflow,
@@ -280,6 +312,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         payload=payload,
         idempotency_key=args.idempotency_key,
         correlation_id=getattr(args, "correlation_id", None),
+        env_profile=getattr(args, "env_profile", None),
     )
     _print_traveler_summary(result.traveler, denied=result.denied, reason=result.reason)
     if result.correlation_id:
@@ -484,6 +517,23 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--sdd", required=True, help="SDD id e.g. DES-0002")
     run_p.add_argument("--workflow", default="starter_factory")
     run_p.add_argument("--payload", help="Path to JSON payload")
+    run_p.add_argument(
+        "--env-profile",
+        default=None,
+        help="Environment profile id for DES-0008/DES-0009 variable resolve",
+    )
+    run_p.add_argument(
+        "--env-profiles-file",
+        default=None,
+        help="JSON file of Environment profiles (overrides HEXTORY_ENV_PROFILES_FILE)",
+    )
+    run_p.add_argument(
+        "--var",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="In-flow variable (repeatable); merged into payload.vars",
+    )
     run_p.add_argument("--force-quality", choices=["PASS", "FAIL"])
     run_p.add_argument("--fail-until-rework", type=int, default=None)
     run_p.add_argument("--idempotency-key", default=None)

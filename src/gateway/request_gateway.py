@@ -136,8 +136,11 @@ class RequestGateway:
         """Merge scopes + resolve station inputs into ``ctx.payload`` (DES-0008-E).
 
         Runs after the interceptor chain (so idempotent replay and Gatekeeper are
-        unchanged) and before any node. On failure ``ctx.payload`` keeps the
-        unresolved templates plus a redacted ``vars`` snapshot when available.
+        unchanged) and before any node. DES-0009-G / Q-RUN-1: consumer
+        ``payload["vars"]`` is treated as in-flow and merged with adapter
+        Environment using DES-0008-G (in-flow > Environment > defaults); client
+        keys are never wiped. On failure ``ctx.payload`` keeps the unresolved
+        templates plus a redacted ``vars`` snapshot when available.
         """
         if self._resolver is None:
             if env_profile is not None:
@@ -642,12 +645,14 @@ class RequestGateway:
     def resume(self, traveler_id: str) -> Optional[RunResult]:
         """Resume a prior run from checkpointer / in-process store.
 
-        First-slice semantics (DES-0002 / DES-0004):
+        First-slice semantics (DES-0002 / DES-0004 / DES-0009-H):
         - Missing traveler → None (adapter maps to HTTP 404).
         - Terminal travelers (shipped / escalated / denied) → return as-is
           (idempotent resume after process restart).
         - Non-terminal → re-invoke GraphRunner with the loaded traveler and
           persist the result.
+        - Does **not** re-run VariableResolverPort; uses the checkpointed
+          traveler payload (Q-RUN-2).
         """
         traveler = self._load_traveler(traveler_id)
         if traveler is None:

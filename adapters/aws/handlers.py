@@ -175,12 +175,14 @@ def handle_event(
             or (event.get("correlation_id") if isinstance(event.get("correlation_id"), str) else None)
             or (body.get("correlation_id") if isinstance(body.get("correlation_id"), str) else None)
         )
+        env_profile = body.get("env_profile")
         result = gateway.run(
             workflow_id=str(body.get("workflow_id") or "starter_factory"),
             sdd_id=body.get("sdd_id"),
             payload=body.get("payload") if isinstance(body.get("payload"), dict) else {},
             idempotency_key=body.get("idempotency_key"),
             correlation_id=inbound,
+            env_profile=env_profile if isinstance(env_profile, str) else None,
         )
         response = result_body(result)
         headers = {}
