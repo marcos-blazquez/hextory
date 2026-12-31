@@ -32,6 +32,8 @@ See [Authorized smoke](#authorized-smoke) and evidence note
 | `HEXTORY_JWT_ISSUER` | no | Optional `iss` claim check |
 | `HEXTORY_JWT_AUDIENCE` | no | Optional `aud` claim check |
 | `HEXTORY_DYNAMODB_TABLE` | no | DynamoDB table (default `hextory-aws-smoke`) |
+| `HEXTORY_ENV_PROFILES_FILE` | no | JSON Environment profiles for DES-0008/DES-0009 resolve |
+| `HEXTORY_ENV_PROFILES` | no | Inline JSON Environment profiles (same shape as the file) |
 | `HEXTORY_AWS_ENDPOINT` | LocalStack | e.g. `http://localhost:4566` |
 | `AWS_DEFAULT_REGION` | no | default `us-east-1` (authorized smoke: `us-east-2`) |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | LocalStack or smoke | LocalStack: dummy `test` / `test`; smoke: operator credentials (never commit) |

@@ -34,6 +34,7 @@ class RunRequestBody(BaseModel):
     workflow_id: str = "starter_factory"
     payload: dict[str, Any] = Field(default_factory=dict)
     idempotency_key: Optional[str] = None
+    env_profile: Optional[str] = None
 
 
 def _result_response(result: RunResult) -> dict[str, Any]:
@@ -134,6 +135,7 @@ def create_app(
             payload=body.payload,
             idempotency_key=body.idempotency_key,
             correlation_id=inbound,
+            env_profile=body.env_profile,
         )
         # Gatekeeper denials are structured 403 (not 401 — that is JWT only).
         response = _result_response(result)

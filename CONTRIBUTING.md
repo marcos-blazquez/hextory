@@ -60,7 +60,7 @@ Python **3.11+**. See [`README.md`](README.md) for layout and CLI notes.
 | [DES-0006](docs/design/0006-factory-observability.md) | Approved | Factory observability — metrics + `/metrics`; first slice authorized (impl follow-up) |
 | [DES-0007](docs/design/0007-linear-quality-gate.md) | Approved | Second workflow SDD (`linear_quality_gate`) — first slice in tree |
 | [DES-0008](docs/design/0008-env-and-flow-variables.md) | Approved | Env + in-flow vars (`{{var}}` / `VariableResolverPort`) — first slice in tree |
-| [DES-0009](docs/design/0009-request-gateway-run-bind.md) | Draft | RequestGateway run bind (consumer starts live runs) — **no implementation until Approved** |
+| [DES-0009](docs/design/0009-request-gateway-run-bind.md) | Approved | RequestGateway run bind (consumer starts live runs) — first slice authorized |
 | [DES-0010](docs/design/0010-operated-observability.md) | Approved | Operated observability (scrape, alerts-as-code, traveler journeys, AWS metrics) — first slice in tree |
 | [DES-0011](docs/design/0011-external-job-port.md) | Approved | `ExternalJobPort` (provider-agnostic external jobs: start/poll/logs/cancel) — first slice authorized (impl follow-up) |
 | [DES-0012](docs/design/0012-station-kind-catalog-and-human-review.md) | Draft | Station-kind catalog (`hextory.station_kind@0.1`) + `HumanReviewPort` — **no implementation until Approved** |
