@@ -25,7 +25,16 @@ from src.ports.gatekeeper import GateDecision, Gatekeeper
 from src.ports.graph_runner import GraphRunner
 from src.ports.id_generator import IdGenerator, UuidGenerator
 from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
-from src.ports.llm import FakeLlm, LlmPort, NullLlm, ScriptedLlm
+from src.ports.llm import FakeLlm, LlmPort, ModelBackedLlm, NullLlm, ScriptedLlm
+from src.ports.model import (
+    ModelError,
+    ModelMessage,
+    ModelPort,
+    ModelRequest,
+    ModelResponse,
+    ModelUsage,
+    NullModel,
+)
 from src.ports.journey import (
     FanoutJourney,
     InMemoryJourney,
@@ -82,6 +91,14 @@ __all__ = [
     "KernelVariableResolver",
     "LlmPort",
     "LogMode",
+    "ModelBackedLlm",
+    "ModelError",
+    "ModelMessage",
+    "ModelPort",
+    "ModelRequest",
+    "ModelResponse",
+    "ModelUsage",
+    "NullModel",
     "MetricsPort",
     "NoOpEval",
     "NoOpJourney",

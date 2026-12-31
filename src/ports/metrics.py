@@ -43,7 +43,7 @@ FROZEN_METRIC_NAMES: frozenset[str] = frozenset(
 
 # Q-OBS-2 / DES-0010: low-cardinality labels only; forbid traveler / PII keys.
 ALLOWED_LABEL_KEYS: frozenset[str] = frozenset(
-    {"workflow_id", "status", "station", "kind"}
+    {"workflow_id", "status", "station", "kind", "outcome"}
 )
 FORBIDDEN_LABEL_KEYS: frozenset[str] = frozenset(
     {

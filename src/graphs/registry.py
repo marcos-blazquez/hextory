@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from src.domain.traveler import DigitalTraveler
+from src.policies.run_inputs import RunInputSpec
 
 NodeFn = Callable[[DigitalTraveler], DigitalTraveler]
 
@@ -32,6 +33,8 @@ class Edge:
     on_status: Optional[str] = None
     # When set, match last routing decision value.
     on_decision: Optional[str] = None
+    # DES-0014 / Q-BRN-2: named branch outcome from payload["_branch_outcome"].
+    on_outcome: Optional[str] = None
     label: str = ""
 
 
@@ -49,6 +52,8 @@ class WorkflowDefinition:
     max_rework: Optional[int] = None
     # DES-0012-G: optional kind / config / description per node. Empty → legacy behavior.
     node_meta: dict[str, NodeInstance] = field(default_factory=dict)
+    # DES-0014-J: declared trigger fields bound at run create.
+    run_inputs: list[RunInputSpec] = field(default_factory=list)
 
     def register_node(self, node_id: str, fn: NodeFn) -> None:
         self.nodes[node_id] = fn

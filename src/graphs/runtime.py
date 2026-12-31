@@ -16,6 +16,8 @@ from src.policies.human_review import pending_human_review, pending_human_review
 from src.policies.station_config import validate_node_config
 from src.ports.checkpointer import Checkpointer
 
+BRANCH_OUTCOME_KEY = "_branch_outcome"
+
 
 def _last_decision(traveler: DigitalTraveler) -> Optional[str]:
     if not traveler.routing_history:
@@ -23,7 +25,21 @@ def _last_decision(traveler: DigitalTraveler) -> Optional[str]:
     return traveler.routing_history[-1].decision.value
 
 
+def _branch_outcome(traveler: DigitalTraveler, station_id: str) -> Optional[str]:
+    raw = traveler.payload.get(BRANCH_OUTCOME_KEY) or {}
+    if not isinstance(raw, dict):
+        return None
+    value = raw.get(station_id)
+    return str(value) if value is not None else None
+
+
+def _is_conditional(edge: Edge) -> bool:
+    return bool(edge.on_outcome or edge.on_status or edge.on_decision)
+
+
 def _match_edge(edge: Edge, traveler: DigitalTraveler) -> bool:
+    if edge.on_outcome is not None and _branch_outcome(traveler, edge.source) != edge.on_outcome:
+        return False
     if edge.on_status is not None and traveler.status.value != edge.on_status:
         return False
     if edge.on_decision is not None and _last_decision(traveler) != edge.on_decision:
@@ -38,10 +54,16 @@ def resolve_next_node(
 ) -> Optional[str]:
     """Pick the next node_id from registry edges (shared by pure + LangGraph adapters)."""
     candidates = [e for e in definition.edges if e.source == current]
-    # Prefer conditional matches; fall back to unconditional (no on_* set).
-    conditional = [e for e in candidates if e.on_status or e.on_decision]
-    unconditional = [e for e in candidates if not e.on_status and not e.on_decision]
+    # DES-0014-I: prefer on_outcome, then on_status / on_decision, then unconditional.
+    outcome_edges = [e for e in candidates if e.on_outcome]
+    conditional = [
+        e for e in candidates if not e.on_outcome and (e.on_status or e.on_decision)
+    ]
+    unconditional = [e for e in candidates if not _is_conditional(e)]
 
+    for edge in outcome_edges:
+        if _match_edge(edge, traveler):
+            return edge.target
     for edge in conditional:
         if _match_edge(edge, traveler):
             return edge.target

@@ -11,6 +11,7 @@ from src.domain.traveler import DEFAULT_MAX_REWORK, DigitalTraveler
 from src.graphs.registry import GraphRegistry, WorkflowDefinition
 from src.graphs.runtime import PureGraphRunner
 from src.policies.correlation import resolve_correlation_id
+from src.policies.run_inputs import RUN_INPUT_ERROR_KEY, RunInputError, bind_run_inputs
 from src.policies.interceptors import (
     IdempotencyInterceptor,
     Interceptor,
@@ -504,6 +505,57 @@ class RequestGateway:
 
         definition = self._registry.get(workflow_id)
         assert definition is not None
+
+        # DES-0014-J: bind declared run inputs into flow vars before DES-0008 merge.
+        if definition.run_inputs:
+            try:
+                ctx.payload = bind_run_inputs(ctx.payload, definition.run_inputs)
+            except RunInputError as run_input_error:
+                reason = f"run input bind failed: {run_input_error}"
+                traveler = DigitalTraveler(
+                    traveler_id=traveler_id,
+                    workflow_id=workflow_id,
+                    sdd_id=sdd_id or "",
+                    status=TravelerStatus.DENIED,
+                    payload={
+                        **ctx.payload,
+                        RUN_INPUT_ERROR_KEY: run_input_error.to_dict(),
+                    },
+                    idempotency_key=idempotency_key,
+                    max_rework=self._resolve_max_rework(max_rework),
+                    created_at=now,
+                    updated_at=now,
+                )
+                _, rejected = self._apply_correlation(
+                    traveler, inbound, already_rejected=already_rejected
+                )
+                traveler.append_routing(
+                    node_id="gateway",
+                    decision=RoutingDecision.DENY,
+                    notes=reason,
+                    at=now,
+                )
+                self._persist(traveler)
+                self._remember_idempotency(idempotency_key, traveler.traveler_id)
+                self._inc(
+                    METRIC_RUNS_TERMINAL,
+                    labels={
+                        "workflow_id": workflow_id,
+                        "status": TravelerStatus.DENIED.value,
+                    },
+                )
+                note = CORRELATION_REJECTED_NOTE if rejected else None
+                self._record_journey(
+                    traveler,
+                    kind="denied",
+                    station="gateway",
+                    decision=RoutingDecision.DENY.value,
+                    seq=1,
+                    note=note,
+                )
+                return self._result(
+                    traveler, denied=True, reason=reason, rejected=rejected
+                )
 
         # DES-0008: resolve `{{var}}` station inputs; undefined → fail closed
         # before any node runs. Not a gate denial (no gate_denials metric).
