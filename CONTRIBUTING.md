@@ -63,7 +63,7 @@ Python **3.11+**. See [`README.md`](README.md) for layout and CLI notes.
 | [DES-0009](docs/design/0009-request-gateway-run-bind.md) | Approved | RequestGateway run bind (consumer starts live runs) — first slice authorized |
 | [DES-0010](docs/design/0010-operated-observability.md) | Approved | Operated observability (scrape, alerts-as-code, traveler journeys, AWS metrics) — first slice in tree |
 | [DES-0011](docs/design/0011-external-job-port.md) | Approved | `ExternalJobPort` (provider-agnostic external jobs: start/poll/logs/cancel) — first slice authorized (impl follow-up) |
-| [DES-0013](docs/design/0013-external-job-providers-github-actions-http.md) | Draft | GitHub Actions + generic HTTP `ExternalJobPort` providers — **no implementation until Approved** |
+| [DES-0013](docs/design/0013-external-job-providers-github-actions-http.md) | Approved | GitHub Actions + generic HTTP `ExternalJobPort` providers — first slice authorized |
 
 GitHub issue and PR templates under [`.github/`](.github/) ask for related **DES-####** and gate status when relevant.
 

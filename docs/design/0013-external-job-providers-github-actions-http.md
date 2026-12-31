@@ -4,27 +4,27 @@
 |---|---|
 | **Doc ID** | DES-0013 |
 | **Title** | GitHub Actions and generic HTTP `ExternalJobPort` provider adapters |
-| **Status** | Draft |
+| **Status** | **Approved** |
 | **Authors** | Marcos Blazquez (direction) + Clark Bot (draft) |
-| **Reviewers (human)** | TBD — Marcos Blazquez (dual review pending) |
-| **Reviewers (agent)** | TBD — Clark Bot (dual review pending) |
+| **Reviewers (human)** | Marcos Blazquez (2026-12-30 — Approve, proposed defaults accepted) |
+| **Reviewers (agent)** | Clark Bot (2026-12-30 — checklist pass; see review record) |
 | **Created** | 2026-12-29 |
-| **Last updated** | 2026-12-29 |
+| **Last updated** | 2026-12-30 (dual Approve) |
 | **Related REQs** | REQ-0010 (hexagonal ports); REQ-0012 (traveler); REQ-0014 (quality outcomes / rework); REQ-0015 (TDD + BDD-style testing); proposed **REQ-0023** (external job execution from stations, DES-0011); proposed **REQ-0024** (concrete ExternalJobPort providers: GitHub Actions + generic HTTP) |
 | **Supersedes** | none |
 | **Depends on** | [DES-0001](0001-hextory-vision.md) (**Approved**), [DES-0002](0002-factory-engine.md) (**Approved**), [DES-0011](0011-external-job-port.md) (**Approved**); related: [DES-0006](0006-factory-observability.md) (**Approved**) for metrics, [DES-0008](0008-env-and-flow-variables.md) (**Approved**) for secret-bearing environment values |
-| **Implementation** | **Not authorized** while Status is Draft — no adapter code, no contract-suite factories, no live smoke from this Draft |
+| **Implementation** | **Authorized** for the first GitHub Actions + HTTP ExternalJobPort provider slice per §9 / §13 and the end-of-doc slice list |
 
 ---
 
 ## 0. Document posture
 
-This SDD is a **Draft** design gate for the first two **concrete** `ExternalJobPort` providers. DES-0011 froze the provider-agnostic port, kernel driver, redaction, fake adapter, and shared contract suite. DES-0011 §5.2, **NG1**, and **DES-0011-I** require each concrete provider adapter to get its **own** SDD. This document is that SDD for:
+This SDD (now **Approved**) is the design gate for the first two **concrete** `ExternalJobPort` providers. DES-0011 froze the provider-agnostic port, kernel driver, redaction, fake adapter, and shared contract suite. DES-0011 §5.2, **NG1**, and **DES-0011-I** require each concrete provider adapter to get its **own** SDD. This document is that SDD for:
 
 1. `adapters/external_jobs/github_actions.py` — GitHub Actions `workflow_dispatch` over stdlib `urllib`.
 2. `adapters/external_jobs/http_job.py` — a generic HTTP job provider with configurable URL templates.
 
-**Why Draft (not Approved):** dual human + agent review is mandatory. This turn authors the Draft only. **Do not treat this document as an implementation gate.**
+**Dual review complete (2026-12-30 America/Santiago).** Marcos Blazquez + Clark Bot **Approve**. §13 is green; the first implementation slice is authorized under the hard rules below. Q-GHA-1…6, Q-HJP-1…4, and Q-PRV-1…2 proposed defaults are accepted as approved decisions.
 
 **Hard rules (must survive into any future build):**
 
@@ -33,7 +33,7 @@ This SDD is a **Draft** design gate for the first two **concrete** `ExternalJobP
 3. Tokens and other secrets are resolved **only** from `JobSpec.secret_refs` via an **injected secret lookup**. Values never appear in logs, `JobError` messages, status detail, traveler notes, or metric labels.
 4. Kernel `Redactor` (DES-0011-D) remains the choke point for strings leaving the port. Adapters still refuse to echo tokens.
 5. `start` is **idempotent** per `JobSpec.idempotency_key` (DES-0011-E). A retried station never launches a duplicate GitHub Actions run or HTTP job.
-6. CI proves both adapters against a **local `http.server` stub**. CI uses no public network and no real tokens. Optional live smoke is manual, opt-in, and never a CI job.
+6. CI proves both adapters against **injectable recorded transports / fakes** (no public network, no real tokens). Optional live smoke is manual, opt-in, and never a CI job.
 7. Traveler contract stays `hextory.digital_traveler@0.1`. Handles persist as `ArtifactRef(kind="external_job")` (DES-0011-H). No Gatekeeper fork; no new engine.
 8. Public kernel stays consumer- and vendor-agnostic. This SDD names only the two providers in scope.
 
@@ -54,19 +54,19 @@ DES-0011 authorized a fake adapter so stations can drive external jobs offline. 
 - **G5:** Token only via `secret_refs` + injected secret lookup; required token permissions documented; token never logged.
 - **G6:** HTTP errors: rate limits and 5xx → retryable `JobError`; other 4xx → non-retryable `JobError`. Same rule on both adapters.
 - **G7:** Specify `HttpJobExternalJobs`: configurable start / poll / logs / cancel URL templates, auth header from `secret_refs`, JSON-path-lite state mapping, same error and redaction rules.
-- **G8 (REQ-0015):** Both adapters pass `tests/contracts/test_external_job_contract.py` against a local `http.server` stub. Optional manual live smoke is documented and excluded from CI.
+- **G8 (REQ-0015):** Both adapters pass `tests/contracts/test_external_job_contract.py` against recorded fakes. Optional manual live smoke is documented and excluded from CI.
 
 ### 1.3 Success definition
 
-- Dual review Approves the two adapter contracts, GitHub status table, idempotent run-id lookup, HTTP template/JSON-path-lite rules, secret handling, and CI stub posture.
-- After Approval, a follow-up implementation PR lands both adapters, stub-backed contract factories, TEST-GHA-* / TEST-HJP-* green, and `src/` still free of HTTP clients.
+- Dual review Approves the two adapter contracts, GitHub status table, idempotent run-id lookup, HTTP template/JSON-path-lite rules, secret handling, and CI fake/recorded-transport posture (**done 2026-12-30**).
+- After Approval, the implementation slice lands both adapters, fake-backed contract factories, TEST-GHA-* / TEST-HJP-* green, and `src/` still free of HTTP clients.
 - A station can run `run_external_job` against either adapter with the same outcome policy as the fake (DES-0011-F).
 
 ### 1.4 Scope
 
-**In scope:** GitHub Actions adapter; generic HTTP job adapter; injected secret lookup; urllib transport; idempotent start; status mapping; log modes; cancel; error/retry classification; redaction rules at the adapter boundary; local `http.server` stubs for CI; optional documented live smoke; contract-suite parametrization.
+**In scope:** GitHub Actions adapter; generic HTTP job adapter; injected secret lookup; urllib transport; idempotent start; status mapping; log modes; cancel; error/retry classification; redaction rules at the adapter boundary; recorded fakes for CI; optional documented live smoke; contract-suite parametrization.
 
-**Out of scope:** see Explicit non-goals (§8). No implementation while Draft.
+**Out of scope:** see Explicit non-goals (§8). First-slice implementation is authorized while Status is **Approved** and §13 is green.
 
 ---
 
@@ -95,7 +95,7 @@ GitHub Actions REST  |  generic HTTP job API
 StationOutcome(success | failure | error) → DES-0002 routing
 ```
 
-CI substitutes the remote with a loopback `http.server` stub. The kernel driver, timeouts, redaction, and outcome mapping stay in DES-0011.
+CI substitutes the remote with an injectable recorded transport / fake. The kernel driver, timeouts, redaction, and outcome mapping stay in DES-0011.
 
 ### 2.2 Architectural style
 
@@ -107,12 +107,12 @@ Hexagonal / ports & adapters (DES-0002-A, DES-0011). Core owns the protocol and 
 |---|---|---|
 | `GitHubActionsExternalJobs` | `adapters/external_jobs/github_actions.py` | `workflow_dispatch`, run-id lookup, poll map, logs zip, cancel |
 | `HttpJobExternalJobs` | `adapters/external_jobs/http_job.py` | Templated HTTP start/poll/logs/cancel, JSON-path-lite mapping |
-| Shared urllib helper | `adapters/external_jobs/_http.py` (planned) | Request, status classification, header redaction, zip/text decode |
+| Shared urllib helper | `adapters/external_jobs/_http.py` | Request, status classification, header redaction, zip/text decode; injectable transport |
 | Injected `SecretLookup` | adapter constructor | `secret_refs` name → value; missing → `JobError(auth)` |
-| GitHub Actions stub | `tests/adapters/stubs/github_actions_http.py` (planned) | Loopback REST stand-in for dispatch / runs / logs / cancel |
-| HTTP job stub | `tests/adapters/stubs/http_job.py` (planned) | Loopback stand-in for templated start/poll/logs/cancel |
-| Contract suite | `tests/contracts/test_external_job_contract.py` | Parametrize `ADAPTERS` with stub-backed factories after Approval |
-| Adapter tests | `tests/adapters/test_github_actions_jobs.py`, `tests/adapters/test_http_job.py` (planned) | TEST-GHA-* / TEST-HJP-* |
+| GitHub Actions fake | `tests/adapters/fakes/github_actions.py` | Recorded REST stand-in for dispatch / runs / logs / cancel |
+| HTTP job fake | `tests/adapters/fakes/http_job.py` | Recorded stand-in for templated start/poll/logs/cancel |
+| Contract suite | `tests/contracts/test_external_job_contract.py` | Parametrize `ADAPTERS` with fake-backed factories |
+| Adapter tests | `tests/adapters/test_github_actions_jobs.py`, `tests/adapters/test_http_job.py` | TEST-GHA-* / TEST-HJP-* |
 
 ### 2.4 Design decisions
 
@@ -128,7 +128,7 @@ Hexagonal / ports & adapters (DES-0002-A, DES-0011). Core owns the protocol and 
 | **DES-0013-H** | Token / auth secret comes only from `JobSpec.secret_refs` through injected `SecretLookup`. GitHub uses `Authorization: Bearer <token>`. Missing ref → `JobError(auth)`. Token never logged | Read `GITHUB_TOKEN` from process env inside the adapter | DES-0011 §4.2; tests inject a dict; production wiring may bind env names without the adapter hard-coding them |
 | **DES-0013-I** | HTTP classification shared by both adapters: 429 and 5xx → retryable `JobError(transport)`; 403 with rate-limit remaining 0 or `Retry-After` → retryable `JobError(transport)`; 401 / other 403 → non-retryable `JobError(auth)`; 404 → non-retryable `JobError(not_found)`; other 4xx → non-retryable `JobError(start_failed\|poll_failed)`; URL/timeout → retryable `JobError(transport)` | Retry every error; fail every 403 | Kernel retries only `retryable=True` within the deadline (DES-0011 §5.1) |
 | **DES-0013-J** | Generic HTTP adapter: URL templates for start/poll/logs/cancel; method defaults POST/GET/GET/POST (Q-HJP-2); auth header name + secret ref configurable; JSON-path-lite (`a.b.0.c`) extracts job id, state, and log text (Q-HJP-1) | Hard-code one vendor JSON schema; full JSONPath library | One adapter covers in-house HTTP job APIs without a new SDD per URL shape |
-| **DES-0013-K** | CI: both adapters talk only to `127.0.0.1` `http.server` stubs. No public network, no real tokens. Optional live smoke is manual and documented (§9 / end-of-doc) | Recorded live cassettes in CI; skip contract suite | Deterministic CI; DES-0005 posture that CI must not call real accounts |
+| **DES-0013-K** | CI: both adapters talk only to injectable recorded transports / fakes. No public network, no real tokens. Optional live smoke is manual and documented (§9 / end-of-doc) | Live calls in CI; skip contract suite | Deterministic CI; DES-0005 posture that CI must not call real accounts |
 | **DES-0013-L** | Required GitHub token permissions: fine-grained **Actions: Read and write** + **Metadata: Read**; classic PAT **`repo`** (private) or **`public_repo`** (public). Contents read is optional | `admin:org`; `workflow` scope as default | Least privilege for dispatch, list/get runs, download logs, cancel |
 
 ---
@@ -187,7 +187,7 @@ Handles persist on the traveler as `ArtifactRef(kind="external_job")` (DES-0011-
 
 | Dependency | Purpose | Failure behavior |
 |---|---|---|
-| GitHub Actions REST (`https://api.github.com` default; stub base in CI) | dispatch, list/get runs, logs zip, cancel | Mapped per DES-0013-I |
+| GitHub Actions REST (`https://api.github.com` default; fake transport in CI) | dispatch, list/get runs, logs zip, cancel | Mapped per DES-0013-I |
 | Generic HTTP job API | start / poll / logs / cancel | Mapped per DES-0013-I |
 | `SecretLookup` | Resolve `secret_refs` | Missing / empty → `JobError(auth, retryable=False)`; value never echoed |
 | Kernel `Redactor` | Mask secrets in strings leaving the port | DES-0011-D; adapter must not put tokens in messages |
@@ -217,7 +217,7 @@ No new event topics. Traveler routing notes stay DES-0011 §4.3 (`external_job s
 
 #### 5.2.1 `GitHubActionsExternalJobs`
 
-**Constructor (planned):** `GitHubActionsExternalJobs(*, secret_lookup, api_base="https://api.github.com", lookup_limit=20, lookup_window_s=900, artifact_dir=...)`.
+**Constructor:** `GitHubActionsExternalJobs(*, secret_lookup, api_base="https://api.github.com", lookup_limit=20, lookup_window_s=900, artifact_dir=..., transport=...)`.
 
 **`start(spec)`**
 
@@ -264,7 +264,7 @@ If `poll` is already terminal, return that status (idempotent). Else `POST /repo
 
 #### 5.2.2 `HttpJobExternalJobs`
 
-**Constructor (planned):** templates and maps, plus `secret_lookup`, `api_base` (optional prefix), `artifact_dir`.
+**Constructor:** templates and maps, plus `secret_lookup`, `api_base` (optional prefix), `artifact_dir`, and injectable `transport`.
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -282,7 +282,7 @@ If `poll` is already terminal, return that status (idempotent). Else `POST /repo
 | `logs_path` | unset (raw body text) | If set, extract a string or list of strings from JSON |
 | `idempotency_header` | `Idempotency-Key` | Also send `idempotency_key` in JSON body |
 
-**JSON-path-lite (Q-HJP-1):** dotted segments only. Each segment is an object key or a decimal array index. No filters, wildcards, slices, or recursive descent. Missing path on start job id → `JobError(start_failed)`. Missing state path → unmapped empty / `JobError(poll_failed)` per Q-HJP-4 (proposed: `poll_failed`).
+**JSON-path-lite (Q-HJP-1):** dotted segments only. Each segment is an object key or a decimal array index. No filters, wildcards, slices, or recursive descent. Missing path on start job id → `JobError(start_failed)`. Missing state path → `JobError(poll_failed, retryable=False)` (Q-HJP-4).
 
 **`start`:** resolve secret; if in-process map hits the key, return the stored handle; else render `start_url`, send JSON `{"kind", "inputs", "idempotency_key", "labels"}` plus idempotency header; extract job id; store handle. Retry with the same key must return the same `job_id` (stub and remote are expected to honor the key).
 
@@ -307,8 +307,8 @@ When `status` is not `completed`, `conclusion` is ignored (GitHub sends `null`).
 | `completed` | `timed_out` | `timed_out` | Provider-reported; kernel deadlines still apply |
 | `completed` | `startup_failure` | `failed` | |
 | `completed` | `action_required` | `failed` | Needs a human on the forge; treated as job verdict |
-| `completed` | `skipped` | `succeeded` | Q-GHA-2 proposed default |
-| `completed` | `neutral` | `succeeded` | Q-GHA-2 proposed default |
+| `completed` | `skipped` | `succeeded` | Q-GHA-2 approved default |
+| `completed` | `neutral` | `succeeded` | Q-GHA-2 approved default |
 | `completed` | `stale` | `failed` | |
 | `completed` | `null` / missing / unknown | pass-through `str` | Kernel unknown → error |
 | unknown / missing `status` | * | pass-through `str` | Kernel unknown → error |
@@ -349,7 +349,7 @@ The adapter does not request `admin:org`, `delete_repo`, or `workflow` (workflow
 
 ```
 [Visual placeholder: stub transcript]
-Given a loopback GitHub stub and a JobSpec with owner/repo/workflow/ref
+Given a recorded GitHub fake and a JobSpec with owner/repo/workflow/ref
 When start is called twice with the same idempotency key
 Then one dispatch is recorded and both calls return the same run id
 ```
@@ -366,7 +366,7 @@ Then one dispatch is recorded and both calls return the same run id
 | A-4 | GitHub logs endpoint returns a zip (possibly after 302) | Tail/full cannot decode | TEST-GHA-07 with stub zip; decode error → `JobError` |
 | A-5 | Generic HTTP APIs can return a stable job id and honor the idempotency key | Duplicate remote jobs | Contract stub requires key honor; live APIs documented as operator requirement |
 | A-6 | Secret values are available to `SecretLookup` at `start` | Auth failures / redaction gaps | Missing → `JobError(auth)`; driver registers resolved values with `Redactor` |
-| A-7 | Loopback `http.server` can stand in for GitHub and HTTP job APIs | CI would need network | DES-0013-K; stubs ship with the implementation slice |
+| A-7 | Injectable recorded transports can stand in for GitHub and HTTP job APIs | CI would need network | DES-0013-K; fakes ship with the implementation slice |
 
 ---
 
@@ -380,14 +380,14 @@ Then one dispatch is recorded and both calls return the same run id
 - **NG6:** No live GitHub or remote HTTP calls from CI; no real tokens in CI.
 - **NG7:** No traveler schema change, Gatekeeper fork, or new engine.
 - **NG8:** No UI; no Cucumber / Gherkin toolchain.
-- **NG9:** No implementation while Status is Draft. This Draft package contains no runtime code.
+- **NG9:** No implementation outside the authorized first slice. Webhook ingestion, other vendors, and live CI calls remain out of scope.
 - **NG10:** No change to DES-0011 outcome mapping, timeout defaults, or fake adapter behavior.
 
 ---
 
 ## 9. Acceptance criteria for agent implementation
 
-Concrete and binary. Status is **Draft**; these criteria apply only after Approval and a green §13.
+Concrete and binary. Status is **Approved** and §13 is green (2026-12-30).
 
 | ID | Criterion | Verification method |
 |---|---|---|
@@ -399,7 +399,7 @@ Concrete and binary. Status is **Draft**; these criteria apply only after Approv
 | AC-GHA-06 | `cancel` is idempotent; cancel on a terminal run returns that terminal state | TEST-GHA-06 |
 | AC-GHA-07 | Token is read only via `secret_refs` + `SecretLookup`; missing secret → `JobError(auth)`; token string is absent from errors, logs, and captured stub access logs that the adapter writes | TEST-GHA-07 |
 | AC-GHA-08 | Stub 429 and 503 → retryable `JobError`; stub 401 and 422 → non-retryable | TEST-GHA-08 |
-| AC-GHA-09 | Contract suite passes for the GitHub adapter against the local stub | TEST-GHA-09 |
+| AC-GHA-09 | Contract suite passes for the GitHub adapter against the recorded fake | TEST-GHA-09 |
 | AC-HJP-01 | `HttpJobExternalJobs` lives in `adapters/external_jobs/http_job.py` and uses stdlib urllib only | TEST-HJP-01 |
 | AC-HJP-02 | Start/poll/logs/cancel call the configured URL templates with `{job_id}` / `{idempotency_key}` substituted | TEST-HJP-02 |
 | AC-HJP-03 | Auth header is built from the resolved secret; missing secret → `JobError(auth)`; secret absent from errors | TEST-HJP-03 |
@@ -408,8 +408,8 @@ Concrete and binary. Status is **Draft**; these criteria apply only after Approv
 | AC-HJP-06 | `fetch_logs` honors `none` / `tail` / `full` | TEST-HJP-06 |
 | AC-HJP-07 | `cancel` is idempotent; terminal cancel leaves state unchanged | TEST-HJP-07 |
 | AC-HJP-08 | Same retryable / non-retryable HTTP classification as DES-0013-I | TEST-HJP-08 |
-| AC-HJP-09 | Contract suite passes for the HTTP adapter against the local stub | TEST-HJP-09 |
-| AC-PRV-01 | CI / pytest for these adapters binds `api_base` to `127.0.0.1` and needs no real token | TEST-GHA-09 + TEST-HJP-09 |
+| AC-HJP-09 | Contract suite passes for the HTTP adapter against the recorded fake | TEST-HJP-09 |
+| AC-PRV-01 | CI / pytest for these adapters uses recorded fakes and needs no real token or network | TEST-GHA-09 + TEST-HJP-09 |
 | AC-PRV-02 | `src/` still imports no urllib.request, provider SDK, or `adapters` package | TEST-EXJ-01 |
 | AC-PRV-03 | Behavior tests use Given/When/Then narrative in ordinary pytest | TEST-GHA-10 / TEST-HJP-10 |
 | AC-PRV-04 | Optional live smoke is documented and is not invoked by CI workflows | TEST-PRV-01 (inspect `.github/workflows`) |
@@ -437,29 +437,29 @@ Concrete and binary. Status is **Draft**; these criteria apply only after Approv
 
 ## 11. Human + agent review checklist
 
-Reviewers must check each item. Architecture-critical items require **human** sign-off. Boxes stay unchecked while Draft.
+Reviewers must check each item. Architecture-critical items require **human** sign-off.
 
 | # | Check | Human | Agent | Critical? |
 |---|---|---|---|---|
-| 1 | Goals and non-goals are clear and consistent | ☐ | ☐ | Yes |
-| 2 | Architecture fits hexagonal / factory rules (adapters only; `src/` pure) | ☐ | ☐ | Yes |
-| 3 | Interfaces and failure modes are specified | ☐ | ☐ | Yes |
-| 4 | Acceptance criteria are testable | ☐ | ☐ | Yes |
-| 5 | Traceability IDs are complete and unique | ☐ | ☐ | Yes |
-| 6 | Gate criteria are unambiguous | ☐ | ☐ | Yes |
-| 7 | Security: secret_refs + injected lookup, token never logged, redaction | ☐ | ☐ | Yes |
-| 8 | Glossary terms used consistently | ☐ | ☐ | No |
-| 9 | Visuals / diagrams present or explicitly deferred | ☐ | ☐ | No |
-| 10 | No implementation leakage that bypasses this SDD; Draft does not authorize code | ☐ | ☐ | Yes |
-| 11 | GitHub status table, idempotent run-id lookup, and token permissions acceptable | ☐ | ☐ | Yes |
-| 12 | HTTP templates, JSON-path-lite, CI stub-only posture acceptable | ☐ | ☐ | Yes |
+| 1 | Goals and non-goals are clear and consistent | ☑ | ☑ | Yes |
+| 2 | Architecture fits hexagonal / factory rules (adapters only; `src/` pure) | ☑ | ☑ | Yes |
+| 3 | Interfaces and failure modes are specified | ☑ | ☑ | Yes |
+| 4 | Acceptance criteria are testable | ☑ | ☑ | Yes |
+| 5 | Traceability IDs are complete and unique | ☑ | ☑ | Yes |
+| 6 | Gate criteria are unambiguous | ☑ | ☑ | Yes |
+| 7 | Security: secret_refs + injected lookup, token never logged, redaction | ☑ | ☑ | Yes |
+| 8 | Glossary terms used consistently | ☑ | ☑ | No |
+| 9 | Visuals / diagrams present or explicitly deferred | ☑ | ☑ | No |
+| 10 | No implementation leakage that bypasses this SDD; Approval authorizes the first slice only | ☑ | ☑ | Yes |
+| 11 | GitHub status table, idempotent run-id lookup, and token permissions acceptable | ☑ | ☑ | Yes |
+| 12 | HTTP templates, JSON-path-lite, CI fake/recorded-transport posture acceptable | ☑ | ☑ | Yes |
 
 **Sign-off**
 
 | Role | Name | Date | Decision |
 |---|---|---|---|
-| Human reviewer | TBD — Marcos Blazquez | | Approve / Changes requested |
-| Agent reviewer | TBD — Clark Bot | | Approve / Changes requested |
+| Human reviewer | Marcos Blazquez | 2026-12-30 America/Santiago | **Approve** |
+| Agent reviewer | Clark Bot | 2026-12-30 America/Santiago | **Approve** |
 
 ---
 
@@ -483,18 +483,18 @@ IDs must remain stable once Approved. New work gets new IDs; do not reuse.
 
 All of the following must be true:
 
-- [ ] Status is **Approved** (both human and agent reviews recorded).
-- [ ] All **Critical** checklist items signed off by a human.
-- [ ] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
-- [ ] Non-goals and failure/rework policy are non-empty and specific.
-- [ ] Acceptance criteria are binary/testable (no vague “should be good”).
-- [ ] No open blocking questions in §15 (or each has an approved interim decision).
-- [ ] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists).
-- [ ] `config/sdd_status.json` lists `"DES-0013": "Approved"` matching the Status cell.
+- [x] Status is **Approved** (both human and agent reviews recorded).
+- [x] All **Critical** checklist items signed off by a human.
+- [x] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
+- [x] Non-goals and failure/rework policy are non-empty and specific.
+- [x] Acceptance criteria are binary/testable (no vague “should be good”).
+- [x] No open blocking questions in §15 (or each has an approved interim decision) — **Q-GHA-1…6 / Q-HJP-1…4 / Q-PRV-1…2 accepted as approved decisions** (Marcos + Clark, 2026-12-30).
+- [x] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists) — README / CONTRIBUTING / `config/sdd_status.json` updated.
+- [x] `config/sdd_status.json` lists `"DES-0013": "Approved"` matching the Status cell.
 
 **Only when every box is checked may agents generate implementation for these provider adapters.**
 
-**Current state:** Status is **Draft** — §13 is **not** green. Dual review required. Implementation is **not authorized**.
+**Current state:** Status is **Approved** — §13 is **green**. First-slice GitHub Actions and HTTP ExternalJobPort providers are authorized.
 
 ---
 
@@ -507,7 +507,7 @@ All of the following must be true:
 | **Lookup window** | Bounded list of recent workflow_dispatch runs used to match `run-name` to the idempotency key |
 | **JSON-path-lite** | Dotted object keys and decimal array indexes; no JSONPath filters |
 | **SecretLookup** | Injected callable from secret ref name to value |
-| **Stub** | Loopback `http.server` standing in for GitHub or a generic HTTP job API |
+| **Stub / fake** | Injectable recorded transport standing in for GitHub or a generic HTTP job API |
 | **Live smoke** | Optional manual call against a real API; never part of CI |
 
 Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.md) and [0011-external-job-port.md](0011-external-job-port.md) when overlapping.
@@ -516,22 +516,22 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 
 ## 15. Open questions
 
-Each question carries a **proposed default** for dual review. None is an approved decision while Status is Draft.
+Blocking questions are resolved. Dual review accepted each proposed default on 2026-12-30.
 
 | ID | Question | Owner | Due | Resolution |
 |---|---|---|---|---|
-| **Q-GHA-1** | Use GitHub `return_run_details` when a run id is returned, or lookup-only? | Dual review | Before Approval | **Proposed default:** use `return_run_details` when present, and always confirm / fall back to bounded `run-name` lookup so retries stay idempotent |
-| **Q-GHA-2** | Map GitHub conclusions `skipped` and `neutral` to `succeeded` or `failed`? | Dual review | Before Approval | **Proposed default:** both → `succeeded` (they are not failure verdicts) |
-| **Q-GHA-3** | Lookup window size? | Dual review | Before Approval | **Proposed default:** `per_page=20` most recent `workflow_dispatch` runs, and ignore runs older than 900s unless `display_title` still contains the key within those 20 |
-| **Q-GHA-4** | Dispatch input name for the idempotency key? | Dual review | Before Approval | **Proposed default:** `hextory_idempotency_key`; workflow `run-name` `hextory-${{ inputs.hextory_idempotency_key }}` |
-| **Q-GHA-5** | Forward `Authorization` on the logs `302` signed URL? | Dual review | Before Approval | **Proposed default:** do not forward; fetch the signed URL without the token |
-| **Q-GHA-6** | Which `secret_refs` entry is the GitHub token? | Dual review | Before Approval | **Proposed default:** first `JobSpec.secret_refs` entry; constructor may override with an explicit ref name |
-| **Q-HJP-1** | JSON-path-lite syntax? | Dual review | Before Approval | **Proposed default:** dotted keys + decimal indexes only (`data.items.0.id`); no filters or wildcards |
-| **Q-HJP-2** | Default HTTP methods? | Dual review | Before Approval | **Proposed default:** start `POST`, poll `GET`, logs `GET`, cancel `POST` |
-| **Q-HJP-3** | HTTP auth secret selection? | Dual review | Before Approval | **Proposed default:** constructor `secret_ref` if set, else first `JobSpec.secret_refs` entry; header `Authorization: Bearer <value>` |
-| **Q-HJP-4** | Missing JSON state path on poll? | Dual review | Before Approval | **Proposed default:** `JobError(poll_failed, retryable=False)` |
-| **Q-PRV-1** | Where do `full` log artifacts land? | Dual review | Before Approval | **Proposed default:** adapter `artifact_dir` (tests: temp dir); `ArtifactRef(kind="external_job_logs", uri=file://…, digest=sha256)` |
-| **Q-PRV-2** | Live smoke controls? | Dual review | Before Approval | **Proposed default:** manual only; env flags `HEXTORY_GHA_SMOKE=1` / `HEXTORY_HTTP_JOB_SMOKE=1`; never referenced by `.github/workflows` |
+| **Q-GHA-1** | Use GitHub `return_run_details` when a run id is returned, or lookup-only? | Dual review | Before Approval | **Approved (2026-12-30):** use `return_run_details` when present, and always confirm / fall back to bounded `run-name` lookup so retries stay idempotent |
+| **Q-GHA-2** | Map GitHub conclusions `skipped` and `neutral` to `succeeded` or `failed`? | Dual review | Before Approval | **Approved (2026-12-30):** both → `succeeded` (they are not failure verdicts) |
+| **Q-GHA-3** | Lookup window size? | Dual review | Before Approval | **Approved (2026-12-30):** `per_page=20` most recent `workflow_dispatch` runs, and ignore runs older than 900s unless `display_title` still contains the key within those 20 |
+| **Q-GHA-4** | Dispatch input name for the idempotency key? | Dual review | Before Approval | **Approved (2026-12-30):** `hextory_idempotency_key`; workflow `run-name` `hextory-${{ inputs.hextory_idempotency_key }}` |
+| **Q-GHA-5** | Forward `Authorization` on the logs `302` signed URL? | Dual review | Before Approval | **Approved (2026-12-30):** do not forward; fetch the signed URL without the token |
+| **Q-GHA-6** | Which `secret_refs` entry is the GitHub token? | Dual review | Before Approval | **Approved (2026-12-30):** first `JobSpec.secret_refs` entry; constructor may override with an explicit ref name |
+| **Q-HJP-1** | JSON-path-lite syntax? | Dual review | Before Approval | **Approved (2026-12-30):** dotted keys + decimal indexes only (`data.items.0.id`); no filters or wildcards |
+| **Q-HJP-2** | Default HTTP methods? | Dual review | Before Approval | **Approved (2026-12-30):** start `POST`, poll `GET`, logs `GET`, cancel `POST` |
+| **Q-HJP-3** | HTTP auth secret selection? | Dual review | Before Approval | **Approved (2026-12-30):** constructor `secret_ref` if set, else first `JobSpec.secret_refs` entry; header `Authorization: Bearer <value>` |
+| **Q-HJP-4** | Missing JSON state path on poll? | Dual review | Before Approval | **Approved (2026-12-30):** `JobError(poll_failed, retryable=False)` |
+| **Q-PRV-1** | Where do `full` log artifacts land? | Dual review | Before Approval | **Approved (2026-12-30):** adapter `artifact_dir` (tests: temp dir); `ArtifactRef(kind="external_job_logs", uri=file://…, digest=sha256)` |
+| **Q-PRV-2** | Live smoke controls? | Dual review | Before Approval | **Approved (2026-12-30):** manual only; env flags `HEXTORY_GHA_SMOKE=1` / `HEXTORY_HTTP_JOB_SMOKE=1`; never referenced by `.github/workflows` |
 
 ---
 
@@ -540,6 +540,7 @@ Each question carries a **proposed default** for dual review. None is an approve
 | Date | Author | Change |
 |---|---|---|
 | 2026-12-29 | Marcos Blazquez (direction) + Clark Bot | Initial **Draft**: GitHub Actions + generic HTTP `ExternalJobPort` providers; urllib; idempotent run-id lookup; full status table; log modes; secret_refs; stub-only CI; dual review pending; no implementation |
+| 2026-12-30 | Marcos Blazquez + Clark Bot | Dual review → **Approved**; Q-GHA-1…6 / Q-HJP-1…4 / Q-PRV-1…2 proposed defaults accepted as approved decisions; §13 green; first provider slice authorized |
 
 ---
 
@@ -558,10 +559,10 @@ Each question carries a **proposed default** for dual review. None is an approve
 
 | Item | Guidance |
 |---|---|
-| TDD | Each TEST-GHA-* / TEST-HJP-* written failing first against the stub-backed adapter |
+| TDD | Each TEST-GHA-* / TEST-HJP-* written failing first against the fake-backed adapter |
 | BDD-style | Given/When/Then narrative in docstrings + section comments in ordinary pytest — **not Cucumber** |
 | Testing layer | `tests/adapters/` (provider behavior), `tests/contracts/` (shared port suite), `tests/unit/` (TEST-EXJ-01 purity unchanged) |
-| Network | Loopback `http.server` only in CI; no real tokens |
+| Network | Injectable recorded transports / fakes only in CI; no real tokens |
 | Traceability | Test docstrings cite TEST-GHA-NN / TEST-HJP-NN and DES-0013-* |
 
 ### Planned TEST IDs (post-Approval)
@@ -569,41 +570,39 @@ Each question carries a **proposed default** for dual review. None is an approve
 | TEST ID | Layer | Given / When / Then |
 |---|---|---|
 | TEST-GHA-01 | adapters | **Given** `adapters/external_jobs/github_actions.py` **When** imports are scanned **Then** only stdlib + `src` types appear, and `urllib.request` is used |
-| TEST-GHA-02 | adapters | **Given** a stub and `JobSpec.inputs` with owner/repo/workflow/ref/extra **When** `start` runs **Then** the stub records one `workflow_dispatch` with those fields and string inputs |
-| TEST-GHA-03 | adapters | **Given** a started job **When** `start` is called again with the same key, including after a new adapter instance with an empty memory map **Then** the stub records one dispatch and both handles share the run id |
-| TEST-GHA-04 | adapters | **Given** stub runs for every §5.3 row **When** `poll` is called **Then** `JobState` matches the table |
-| TEST-GHA-05 | adapters | **Given** a stub logs zip with 30 lines **When** `fetch_logs` uses `none` / `tail(5)` / `full` **Then** no download / 5 lines / `ArtifactRef` with empty lines |
-| TEST-GHA-06 | adapters | **Given** a running stub run **When** `cancel` is called twice, and on a completed run **Then** results stay consistent and terminal state is unchanged |
-| TEST-GHA-07 | adapters | **Given** `SecretLookup` with a token, and a second case with a missing ref **When** `start` runs **Then** the stub sees `Authorization: Bearer …`, the missing ref raises `JobError(auth)`, and the token string is absent from the error and adapter-emitted text |
-| TEST-GHA-08 | adapters | **Given** stub 429, 503, 401, and 422 **When** `poll` or `start` runs **Then** retryable true/true/false/false with the DES-0013-I codes |
-| TEST-GHA-09 | contracts | **Given** the contract suite factory for GitHub Actions bound to the stub **When** TEST-EXJ-12 cases run **Then** all pass |
+| TEST-GHA-02 | adapters | **Given** a recorded fake and `JobSpec.inputs` with owner/repo/workflow/ref/extra **When** `start` runs **Then** the fake records one `workflow_dispatch` with those fields and string inputs |
+| TEST-GHA-03 | adapters | **Given** a started job **When** `start` is called again with the same key, including after a new adapter instance with an empty memory map **Then** the fake records one dispatch and both handles share the run id |
+| TEST-GHA-04 | adapters | **Given** fake runs for every §5.3 row **When** `poll` is called **Then** `JobState` matches the table |
+| TEST-GHA-05 | adapters | **Given** a fake logs zip with 30 lines **When** `fetch_logs` uses `none` / `tail(5)` / `full` **Then** no download / 5 lines / `ArtifactRef` with empty lines |
+| TEST-GHA-06 | adapters | **Given** a running fake run **When** `cancel` is called twice, and on a completed run **Then** results stay consistent and terminal state is unchanged |
+| TEST-GHA-07 | adapters | **Given** `SecretLookup` with a token, and a second case with a missing ref **When** `start` runs **Then** the fake sees `Authorization: Bearer …`, the missing ref raises `JobError(auth)`, and the token string is absent from the error and adapter-emitted text |
+| TEST-GHA-08 | adapters | **Given** fake 429, 503, 401, and 422 **When** `poll` or `start` runs **Then** retryable true/true/false/false with the DES-0013-I codes |
+| TEST-GHA-09 | contracts | **Given** the contract suite factory for GitHub Actions bound to the fake **When** TEST-EXJ-12 cases run **Then** all pass |
 | TEST-GHA-10 | adapters | **Given** DES-0013 GitHub test modules **When** inspected **Then** each test carries Given/When/Then narrative |
 | TEST-HJP-01 | adapters | **Given** `adapters/external_jobs/http_job.py` **When** imports are scanned **Then** only stdlib + `src` types appear |
-| TEST-HJP-02 | adapters | **Given** templates containing `{job_id}` and `{idempotency_key}` **When** the four methods run **Then** the stub sees the rendered URLs and default methods |
+| TEST-HJP-02 | adapters | **Given** templates containing `{job_id}` and `{idempotency_key}` **When** the four methods run **Then** the fake sees the rendered URLs and default methods |
 | TEST-HJP-03 | adapters | **Given** a resolved secret and a missing secret **When** `start` runs **Then** the configured auth header is sent, missing secret raises `JobError(auth)`, and the secret is absent from errors |
 | TEST-HJP-04 | adapters | **Given** JSON `{"data":{"id":"j1","state":"ok"}}` and paths `data.id` / `data.state` with `state_map` **When** start+poll run **Then** handle id is `j1` and state maps to the configured `JobState` |
-| TEST-HJP-05 | adapters | **Given** two `start` calls with the same key **When** the stub honors `Idempotency-Key` **Then** one remote job exists and both handles match |
-| TEST-HJP-06 | adapters | **Given** a stub log body of 12 lines **When** `fetch_logs` uses `none` / `tail(3)` / `full` **Then** empty / 3 lines / `ArtifactRef` only |
-| TEST-HJP-07 | adapters | **Given** a running stub job **When** `cancel` is called twice and on a terminal job **Then** cancel is idempotent |
-| TEST-HJP-08 | adapters | **Given** the same HTTP error cases as TEST-GHA-08 **When** the HTTP adapter calls the stub **Then** classification matches DES-0013-I |
-| TEST-HJP-09 | contracts | **Given** the contract suite factory for the HTTP adapter bound to the stub **When** TEST-EXJ-12 cases run **Then** all pass |
+| TEST-HJP-05 | adapters | **Given** two `start` calls with the same key **When** the fake honors `Idempotency-Key` **Then** one remote job exists and both handles match |
+| TEST-HJP-06 | adapters | **Given** a fake log body of 12 lines **When** `fetch_logs` uses `none` / `tail(3)` / `full` **Then** empty / 3 lines / `ArtifactRef` only |
+| TEST-HJP-07 | adapters | **Given** a running fake job **When** `cancel` is called twice and on a terminal job **Then** cancel is idempotent |
+| TEST-HJP-08 | adapters | **Given** the same HTTP error cases as TEST-GHA-08 **When** the HTTP adapter calls the fake **Then** classification matches DES-0013-I |
+| TEST-HJP-09 | contracts | **Given** the contract suite factory for the HTTP adapter bound to the fake **When** TEST-EXJ-12 cases run **Then** all pass |
 | TEST-HJP-10 | adapters | **Given** DES-0013 HTTP test modules **When** inspected **Then** each test carries Given/When/Then narrative |
 | TEST-PRV-01 | adapters | **Given** `.github/workflows` **When** scanned **Then** no job sets live-smoke flags or calls `api.github.com` for these adapters |
 
-### First implementation slice (authorized only after Approval)
+### First implementation slice (authorized after Approval)
 
-§13 is **not** green. After dual Approve, a follow-up PR may:
+§13 is green. The authorized first slice:
 
-1. Add `adapters/external_jobs/github_actions.py`, `adapters/external_jobs/http_job.py`, and a shared urllib helper.
-2. Add loopback stubs and parametrize `tests/contracts/test_external_job_contract.py` with both adapters.
+1. Add `adapters/external_jobs/github_actions.py`, `adapters/external_jobs/http_job.py`, and a shared urllib helper with injectable transport.
+2. Add recorded fakes and parametrize `tests/contracts/test_external_job_contract.py` with both adapters.
 3. Add TEST-GHA-01…10, TEST-HJP-01…10, and TEST-PRV-01.
-4. Document optional manual live smoke (never CI).
+4. Document optional manual live smoke behind `HEXTORY_GHA_SMOKE=1` / `HEXTORY_HTTP_JOB_SMOKE=1` (never CI).
 5. Leave webhook ingestion, other vendors, `src/` HTTP clients, and traveler schema unchanged.
-
-Until that Approval, agents must not land adapter code from this Draft.
 
 ---
 
 ## Review records
 
-Dual review **pending**. Status remains **Draft**. Implementation is **not authorized**. This Draft package contains no implementation.
+Dual Approval recorded: human Approve (Marcos Blazquez, 2026-12-30 America/Santiago — proposed defaults accepted) + agent Approve (Clark Bot, 2026-12-30 America/Santiago — checklist pass; [DES-0013-agent-review-20261230.md](reviews/DES-0013-agent-review-20261230.md)). Q-GHA-1…6 / Q-HJP-1…4 / Q-PRV-1…2 proposed defaults accepted as approved decisions. §13 is green; the first GitHub Actions and HTTP ExternalJobPort provider slice is authorized.
