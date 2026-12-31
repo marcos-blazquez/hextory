@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| **Date** | 2026-12-30 21:48 America/Santiago |
-| **Stage** | Operational dark factory (candidate) — DES-0009 run bind, DES-0010 operated observability, DES-0011 ExternalJobPort, and DES-0014 first slice (`ModelPort` / `model_step` / `branch` / run inputs) in tree; DES-0003 Draft; AWS-SMOKE-003 not run; approvals≥1 expectation waived |
+| **Date** | 2026-12-30 21:55 America/Santiago |
+| **Stage** | Operational dark factory (candidate) — DES-0009 run bind, DES-0010 operated observability, DES-0011 ExternalJobPort, DES-0012 station-kind catalog + HumanReviewPort, DES-0013 GitHub Actions + HTTP providers, and DES-0014 first slice (`ModelPort` / `model_step` / `branch` / run inputs) in tree; DES-0003 Draft; AWS-SMOKE-003 not run; approvals≥1 expectation waived |
 | **Latest pulse** | [R-0103](reports/R-0103-20261230-2148.md) |
 | **Scorers** | Cursor Cloud Agent (code-PR fold-in); prior: Clark Bot + Marcos Blazquez |
 | **Method** | Per [ASPECTS.md](ASPECTS.md); each aspect 0–100; overall = mean |
@@ -12,26 +12,26 @@
 
 | # | Aspect | Score (0–100) | Rationale |
 |---|---|---|---|
-| 1 | Vision clarity | **82** | DES-0001/0002/0004–**0011**/**0014** **Approved**. DES-0003 remains Draft. |
-| 2 | Design-doc coverage | **86** | TEMPLATE + **eleven** Approved SDDs including DES-0009/0010/0011/0014. Still only two named workflows. DES-0012 catalog SDD not in tree. |
-| 3 | Review rigor (dual human+agent) | **80** | Dual Approvals now include DES-0009 (#124), DES-0010/0011 (#119), and DES-0014 (this PR). `required_approving_review_count: 0` remains **paused/waived** (2026-09-19) — not an active gap. |
-| 4 | Traceability (REQ↔DES↔IMPL↔TEST) | **89** | TEST-RUN-* (#124), TEST-OOB-* (#122), TEST-EXJ-* (#121), TEST-MDL/BRN/RIN-* (this PR). TEST-AGT-* / TEST-EOR-* deferred. Q-LQG-4 still deferred. |
-| 5 | Architecture purity (hexagonal isolation) | **90** | Pure `src/` + ports; `ModelPort` + `Edge.on_outcome`; FakeModel stays in adapters. Provider adapters correctly absent. |
-| 6 | Determinism, testability & readable core | **90** | `tests/{unit,behavior,adapters,contracts}`; GWT BDD-style not Cucumber; FakeModel deterministic. Box pytest **469 passed / 1 skipped**. Formal testing-layer SDD still TBD. |
+| 1 | Vision clarity | **83** | DES-0001/0002/0004–**0014** **Approved**. DES-0003 remains Draft. |
+| 2 | Design-doc coverage | **88** | TEMPLATE + **thirteen** Approved SDDs including DES-0009–0014 and published `hextory.station_kind@0.1`. Still only two named workflows. |
+| 3 | Review rigor (dual human+agent) | **81** | Dual Approvals now include DES-0009 (#124), DES-0010/0011 (#119), DES-0012 (#126), DES-0013 (#125), and DES-0014 (this PR). `required_approving_review_count: 0` remains **paused/waived** (2026-09-19) — not an active gap. |
+| 4 | Traceability (REQ↔DES↔IMPL↔TEST) | **90** | TEST-RUN-* (#124), TEST-OOB-* (#122), TEST-EXJ-* (#121), TEST-SKC-* / TEST-HRV-* (#126), TEST-GHA-* / TEST-HJP-* (#125), TEST-MDL/BRN/RIN-* (this PR). TEST-AGT-* / TEST-EOR-* deferred. Q-LQG-4 still deferred. |
+| 5 | Architecture purity (hexagonal isolation) | **90** | Pure `src/` + ports; `ModelPort` + `HumanReviewPort`; catalog export in `src/domain`; FakeModel and ExternalJob providers stay in adapters. DES-0012 seed catalog stays five kinds. |
+| 6 | Determinism, testability & readable core | **90** | `tests/{unit,behavior,adapters,contracts}`; GWT BDD-style not Cucumber; FakeModel and recorded provider fakes deterministic. Box pytest **572 passed / 1 skipped**. Formal testing-layer SDD still TBD. |
 | 7 | Automation of design gates (CI/process) | **85** | Gatekeeper + Q-GATE-1 + `ci_design_gates.py` + ruleset **requires** design-gates + pytest on PR→main. ub-mode validators are local, not CI gates. Approvals=0 remains **paused/waived**. |
 | 8 | Factory observability (traces, quality loops) | **85** | DES-0010 first slice in tree: scrape, alerts-as-code, journeys, AWS EMF format tests (#122); OTLP exporter (#120). AWS-SMOKE-003 still **NOT RUN**. |
-| 9 | Multi-target deploy readiness | **87** | Local + on-prem + AWS first slices + AWS-SMOKE-001/002 held; AWS EMF wiring landed. Live AWS-SMOKE-003 not run. CI must not deploy (NG1). |
-| 10 | Public project readiness | **89** | Public GitHub + MIT + README + CONTRIBUTING + CoC + SECURITY; v0.1.0; ruleset active; traveler contract; issue/PR templates. |
+| 9 | Multi-target deploy readiness | **87** | Local + on-prem + AWS first slices + AWS-SMOKE-001/002 held; AWS EMF wiring landed. DES-0013 providers are job adapters, not a new deploy target. Live AWS-SMOKE-003 not run. CI must not deploy (NG1). |
+| 10 | Public project readiness | **90** | Public GitHub + MIT + README + CONTRIBUTING + CoC + SECURITY; v0.1.0; ruleset active; traveler + station-kind contracts; issue/PR templates. |
 
 ### Overall maturity
 
 | Metric | Value |
 |---|---|
-| Sum of aspect scores | 82+86+80+89+90+90+85+85+87+89 = **863** |
-| **Overall maturity** | **86.3** |
+| Sum of aspect scores | 83+88+81+90+90+90+85+85+87+90 = **869** |
+| **Overall maturity** | **86.9** |
 | Band | **70–89 — Operational dark factory (candidate)** |
 | Meets ≥90? | **NO** |
-| Delta vs R-0102 | **+2.2** (84.1 -> 86.3) — landed #119–#124 on `main` plus DES-0014 Approval + slice 1; AWS-SMOKE-003 still not run |
+| Delta vs R-0102 | **+2.8** (84.1 -> 86.9) — landed #119–#126 on `main` plus DES-0014 Approval + slice 1; AWS-SMOKE-003 still not run |
 
 ## Next actions
 
@@ -50,6 +50,7 @@
 
 | Date | Author | Change |
 |---|---|---|
+| 2026-12-30 21:55 | Cursor Cloud Agent | R-0103 rescore after rebase onto `main` with #125/#126: overall **86.9** (+2.8 vs R-0102); scored from `main` after #119–#126 plus this PR; AWS-SMOKE-003 still not run; approvals=0 waiver intact |
 | 2026-12-30 21:48 | Cursor Cloud Agent | R-0103 fold-in with DES-0014 PR: overall **86.3** (+2.2 vs R-0102); scored from `main` after #119–#124 plus this PR; AWS-SMOKE-003 still not run; approvals=0 waiver intact |
 | 2026-12-28 02:15 | Cursor Cloud Agent | R-0102 fold-in with eval-export PR: overall **84.1** (+1.9 vs R-0101); DES-0007/0008 IMPL + U1–U5 evidenced; OBS held honest (DES-0010 Draft); approvals=0 waiver intact |
 | 2026-09-25 19:15 | Clark Bot | Pulse R-0101: overall **82.2** (Δ0 vs R-0100); tip `be90211` / PR #106 baseline; blockers SAME; scheduled weekday after R-0100 |

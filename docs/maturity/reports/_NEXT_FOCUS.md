@@ -1,6 +1,6 @@
 # Next focus (sticky)
 
-Last pulse: **R-0103** (2026-12-30 21:48 America/Santiago) — overall **86.3** (+2.2 vs R-0102). Landed #119–#124 on `main` plus DES-0014 Approval + slice 1. AWS-SMOKE-003 remains **NOT RUN**.
+Last pulse: **R-0103** (2026-12-30 21:55 America/Santiago) — overall **86.9** (+2.8 vs R-0102). Landed #119–#126 on `main` plus DES-0014 Approval + slice 1. AWS-SMOKE-003 remains **NOT RUN**.
 
 ## Active blockers (punch list)
 
@@ -14,10 +14,10 @@ Last pulse: **R-0103** (2026-12-30 21:48 America/Santiago) — overall **86.3** 
 
 ## Evidence landmarks
 
-- Main tip before this PR: `c1becbb` (PR #123 ub-mode validators)
-- DES Approved: 0001, 0002, 0004, 0005, 0006, 0007, 0008, **0009**, **0010**, **0011**, **0014**; Draft: 0003, 9999
+- Main tip before this PR: `ad9b171` (PR #126 DES-0012 catalog + HumanReviewPort); #125 DES-0013 providers at `64ac014`
+- DES Approved: 0001, 0002, 0004, 0005, 0006, 0007, 0008, **0009**, **0010**, **0011**, **0012**, **0013**, **0014**; Draft: 0003, 9999
 - AWS-SMOKE-001 + AWS-SMOKE-002 **SUCCEEDED** (held); AWS-SMOKE-003 **NOT RUN**; NG1: CI must not `sam deploy`
-- Pytest landmark this fold-in: **469 passed / 1 skipped**; design-gates OK (12 docs; 13 manifest keys)
+- Pytest landmark this fold-in: **572 passed / 1 skipped**; design-gates OK (14 docs; 15 manifest keys)
 - Ruleset: required checks design-gates + pytest; approvals=0 waived/parked; strict up-to-date false
 
 ## Ordered next actions
@@ -32,7 +32,7 @@ Last pulse: **R-0103** (2026-12-30 21:48 America/Santiago) — overall **86.3** 
 ## Capability lenses
 
 - Code-review avoidance is one capability among others; dual SDD Approve is the review-rigor signal under solo-author waiver.
-- Open graphs proven via GraphRegistry plus `Edge.on_outcome`.
+- Open graphs proven via GraphRegistry plus `Edge.on_outcome` and DES-0012 `node_meta`.
 - Testing: tests/{unit,behavior,adapters,contracts}, BDD-style not Cucumber.
 
 ## Scoring discipline
