@@ -1,6 +1,8 @@
 """Pure graph runtime — walks registry edges; optional checkpointer via port.
 
 Core does not import MemorySaver or LangGraph types (DES-0002-J / AC-11).
+DES-0012: pause when ``payload["_human_review"].state == "pending"`` and
+resume from the paused node rather than ``entry_node``.
 """
 
 from __future__ import annotations
@@ -10,6 +12,8 @@ from typing import Optional
 from src.domain.statuses import TravelerStatus
 from src.domain.traveler import DigitalTraveler
 from src.graphs.registry import Edge, WorkflowDefinition
+from src.policies.human_review import pending_human_review, pending_human_review_node
+from src.policies.station_config import validate_node_config
 from src.ports.checkpointer import Checkpointer
 
 
@@ -47,6 +51,20 @@ def resolve_next_node(
     return None
 
 
+def _start_node(definition: WorkflowDefinition, traveler: DigitalTraveler) -> str:
+    paused = pending_human_review_node(traveler)
+    if paused and paused in definition.nodes:
+        return paused
+    return definition.entry_node
+
+
+def _validate_node_meta(definition: WorkflowDefinition, node_id: str) -> None:
+    meta = definition.node_meta.get(node_id)
+    if meta is None:
+        return
+    validate_node_config(meta.kind, meta.config)
+
+
 def run_workflow(
     definition: WorkflowDefinition,
     traveler: DigitalTraveler,
@@ -55,7 +73,7 @@ def run_workflow(
     max_steps: int = 64,
 ) -> DigitalTraveler:
     """Execute from entry_node until terminal status or no next edge."""
-    node_id: Optional[str] = definition.entry_node
+    node_id: Optional[str] = _start_node(definition, traveler)
     steps = 0
 
     while node_id is not None and steps < max_steps:
@@ -66,6 +84,7 @@ def run_workflow(
         if fn is None:
             raise KeyError(f"unknown node_id={node_id} in workflow {definition.workflow_id}")
 
+        _validate_node_meta(definition, node_id)
         traveler = fn(traveler)
         steps += 1
 
@@ -78,6 +97,10 @@ def run_workflow(
 
         # After quality escalated, stop even if somehow not in terminal set yet.
         if traveler.status == TravelerStatus.ESCALATED:
+            break
+
+        # DES-0012-K: park — do not follow edges while a human review is pending.
+        if pending_human_review(traveler) is not None:
             break
 
         node_id = resolve_next_node(definition, node_id, traveler)

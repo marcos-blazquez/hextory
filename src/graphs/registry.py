@@ -6,11 +6,20 @@ Register nodes/edges by workflow_id without editing department core.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from src.domain.traveler import DigitalTraveler
 
 NodeFn = Callable[[DigitalTraveler], DigitalTraveler]
+
+
+@dataclass
+class NodeInstance:
+    """Additive per-node metadata (DES-0012-G). Execution stays ``node_id → fn``."""
+
+    kind: str
+    config: dict[str, Any] = field(default_factory=dict)
+    description: Optional[str] = None
 
 
 @dataclass
@@ -38,9 +47,14 @@ class WorkflowDefinition:
     )
     # Per-workflow override (DES-0002-H / DES-0007-D). None → gateway default.
     max_rework: Optional[int] = None
+    # DES-0012-G: optional kind / config / description per node. Empty → legacy behavior.
+    node_meta: dict[str, NodeInstance] = field(default_factory=dict)
 
     def register_node(self, node_id: str, fn: NodeFn) -> None:
         self.nodes[node_id] = fn
+
+    def register_node_meta(self, node_id: str, meta: NodeInstance) -> None:
+        self.node_meta[node_id] = meta
 
     def register_edge(self, edge: Edge) -> None:
         self.edges.append(edge)

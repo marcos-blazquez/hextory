@@ -293,7 +293,7 @@ Code-only contributions that bypass an Approved SDD will be rejected once public
 | [RequestGateway run bind SDD (0009)](docs/design/0009-request-gateway-run-bind.md) | Consumer starts live factory runs (resolve → `POST /runs`) — **Approved**; first slice in tree |
 | [Operated observability SDD (0010)](docs/design/0010-operated-observability.md) | Real scrape + alert rules as code + traveler-journey tracking + AWS metrics wiring (extends DES-0006) — **Approved**; first slice in tree |
 | [ExternalJobPort SDD (0011)](docs/design/0011-external-job-port.md) | Provider-agnostic external jobs (start / poll / fetch_logs / cancel, timeouts, redaction, fake adapter) — **Approved**; first slice authorized (impl follow-up) |
-| [Station-kind catalog SDD (0012)](docs/design/0012-station-kind-catalog-and-human-review.md) | Station-kind catalog (`hextory.station_kind@0.1`) + `HumanReviewPort` pause/resume — **Draft**; dual review pending |
+| [Station-kind catalog SDD (0012)](docs/design/0012-station-kind-catalog-and-human-review.md) | Station-kind catalog (`hextory.station_kind@0.1`) + `HumanReviewPort` pause/resume — **Approved**; first slice in tree |
 | [On-prem operator notes](adapters/onprem/README.md) | Compose smoke, JWT/DSN env, curl examples |
 | [AWS operator notes](adapters/aws/README.md) | moto / LocalStack smoke, JWT env, uneployed SAM stub |
 | [Factory engine intent](docs/architecture/factory-engine-intent.md) | Historical intent; gate is DES-0002 **Approved** |

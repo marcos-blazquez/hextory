@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/marcos-blazquez/hextory/main/docs/contracts/station-kind-0.1.schema.json",
   "title": "hextory.station_kind@0.1",
-  "description": "Language-neutral station-kind catalog and per-node instance contract (DES-0012 Draft). A document is exactly one of: catalog, station_kind, node_instance. Catalog kinds declare id, display_name, one-line description, config field schemas, and outcome ports mapped onto RoutingDecision values. Presentation (colors, port letters, icons) is forbidden. Traveler contract stays hextory.digital_traveler@0.1.",
+  "description": "Language-neutral station-kind catalog and per-node instance contract (DES-0012 Approved). A document is exactly one of: catalog, station_kind, node_instance. Catalog kinds declare id, display_name, one-line description, config field schemas, and outcome ports mapped onto RoutingDecision values. Presentation (colors, port letters, icons) is forbidden. Traveler contract stays hextory.digital_traveler@0.1.",
   "oneOf": [
     { "$ref": "#/$defs/catalog" },
     { "$ref": "#/$defs/station_kind" },

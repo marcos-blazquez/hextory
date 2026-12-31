@@ -4,29 +4,29 @@
 |---|---|
 | **Doc ID** | DES-0012 |
 | **Title** | Station-kind catalog (`hextory.station_kind@0.1`) and `HumanReviewPort` |
-| **Status** | Draft |
+| **Status** | **Approved** |
 | **Authors** | Marcos Blazquez (direction) + Clark Bot (draft) |
-| **Reviewers (human)** | TBD — Marcos Blazquez |
-| **Reviewers (agent)** | TBD — Clark Bot |
+| **Reviewers (human)** | Marcos Blazquez (2026-12-30 — Approve, proposed defaults accepted) |
+| **Reviewers (agent)** | Clark Bot (2026-12-30 — checklist pass; see review record) |
 | **Created** | 2026-12-29 |
-| **Last updated** | 2026-12-29 |
+| **Last updated** | 2026-12-30 (dual Approve) |
 | **Related REQs** | REQ-0010 (hexagonal ports); REQ-0011 (open-ended registry); REQ-0012 (traveler); REQ-0014 (quality outcomes / rework); REQ-0015 (TDD + BDD-style testing); REQ-0023 (external jobs — DES-0011); proposed **REQ-0024** (station-kind catalog + human review pause/resume) |
 | **Supersedes** | none |
 | **Depends on** | [DES-0001](0001-hextory-vision.md) (**Approved**), [DES-0002](0002-factory-engine.md) (**Approved**), [DES-0008](0008-env-and-flow-variables.md) (**Approved**), [DES-0011](0011-external-job-port.md) (**Approved**); related: [DES-0006](0006-factory-observability.md) / [DES-0010](0010-operated-observability.md) for metrics and journeys |
-| **Implementation** | **Not authorized** while Status is Draft — no catalog runtime, no `HumanReviewPort`, no CLI export, no runner pause claimed as shipped from this Draft |
+| **Implementation** | **Authorized** for the first station-kind catalog + `HumanReviewPort` slice per §9 / §13 and the end-of-doc slice list — catalog export, `validate_node_config`, additive `node_meta`, CLI `hextory station-kinds --format json`, pause/resume, fake adapter, TEST-SKC-* / TEST-HRV-* |
 
 ---
 
 ## 0. Document posture
 
-This SDD is a **Draft** design gate for two public-kernel gaps that show up as soon as visual workflow authoring tools try to draw graphs the engine already runs:
+This SDD (now **Approved**) is the design gate for two public-kernel gaps that show up as soon as visual workflow authoring tools try to draw graphs the engine already runs:
 
 1. Stations are executable, but they are not **described**. `src/graphs/registry.py` stores `node_id → fn(DigitalTraveler)`. There is no station-kind catalog, no per-node config schema, and no human-readable node `description`. The only human text on a graph today is `Edge.label`. Quality knobs (`max_rework`, `stop_on_repeated_defect`, `non_retryable_codes`, `eval_port`) are Python arguments on `run_quality` / graph builders, not declared config.
 2. There is no **human-in-the-loop port**. A run cannot pause at a station, checkpoint, and resume when a person approves, requests rework, or rejects.
 
-This Draft specifies a versioned, language-neutral catalog contract (`hextory.station_kind@0.1`), additive per-node instance metadata, and a provider-agnostic `HumanReviewPort`. Concrete review providers, authoring UI, and orchestrator escalation (`ask_orchestrator`) are out of scope.
+This SDD specifies a versioned, language-neutral catalog contract (`hextory.station_kind@0.1`), additive per-node instance metadata, and a provider-agnostic `HumanReviewPort`. Concrete review providers, authoring UI, and orchestrator escalation (`ask_orchestrator`) are out of scope.
 
-**Why Draft (not Approved):** dual human + agent review is mandatory. This turn authors the Draft only. **Do not treat this document as an implementation gate.**
+**Dual review complete (2026-12-30 America/Santiago).** Marcos Blazquez + Clark Bot **Approve**. §13 is green; the first implementation slice is authorized under the hard rules below. Q-SKC-1…11 proposed defaults are accepted as approved decisions.
 
 **Hard rules (must survive into any future build):**
 
@@ -62,12 +62,12 @@ Without a public catalog and a human-review port, authoring tools fork the stati
 - **G4:** Seed kinds strictly from existing stations: assembly, quality (PASS/FAIL → rework/escalate; `ReworkStopReason` `exhausted` / `repeated_defect` / `non_retryable`), packaging, external_job (DES-0011 `JobSpec` fields; outcomes success/failure/error), plus new `human_review`.
 - **G5:** Additive per-node instance `config` + optional `description` on `WorkflowDefinition`. Legacy nodes without metadata keep current behavior. Traveler stays `@0.1`.
 - **G6 (REQ-0010):** A `HumanReviewPort`: request review (optional `assignee` or `role`), await/poll decision with deadline, decisions `approve` / `rework` / `reject`, redaction, idempotency, pure outcome mapping, local fake adapter, pause via checkpoint, resume on decision.
-- **G7:** A pure catalog export and a planned first-slice CLI `hextory station-kinds --format json` so tools fetch the catalog from the kernel.
+- **G7:** A pure catalog export and first-slice CLI `hextory station-kinds --format json` so tools fetch the catalog from the kernel.
 - **G8 (REQ-0015):** TEST-SKC-* and TEST-HRV-* plans with binary acceptance criteria.
 
 ### 1.3 Success definition
 
-- Dual review Approves (or requests changes) the catalog shape, seed kinds, node-instance metadata, pause/resume semantics, and HumanReviewPort mapping without re-litigating DES-0002 / DES-0011.
+- Dual review Approves (or requests changes) the catalog shape, seed kinds, node-instance metadata, pause/resume semantics, and HumanReviewPort mapping without re-litigating DES-0002 / DES-0011 (**done 2026-12-30**).
 - After Approval, a visual workflow authoring tool can render the palette and config forms from `hextory station-kinds --format json` (or the equivalent pure export) with no private kind table.
 - A human_review station pauses, checkpoints, and resumes to PASS / rework / escalate according to the recorded decision, proven by TEST-HRV-* against `FakeHumanReview`.
 
@@ -75,12 +75,12 @@ Without a public catalog and a human-review port, authoring tools fork the stati
 
 **In scope:**
 
-- Catalog contract, seed kinds, JSON Schema + vectors (published with this Draft for review).
+- Catalog contract, seed kinds, JSON Schema + vectors (published; Q-SKC-11).
 - Per-node instance config + optional description; backward-compatible `WorkflowDefinition`.
 - `HumanReviewPort`, pause/checkpoint/resume, redaction, idempotency, deadline, fake adapter.
-- Pure catalog export + planned CLI; acceptance criteria; TEST-SKC-* / TEST-HRV-*; gate criteria; traceability.
+- Pure catalog export + CLI; acceptance criteria; TEST-SKC-* / TEST-HRV-*; gate criteria; traceability.
 
-**Out of scope:** see Explicit non-goals (§8). No implementation while Draft.
+**Out of scope:** see Explicit non-goals (§8). First-slice implementation is authorized while Status is **Approved** and §13 is green.
 
 ---
 
@@ -93,7 +93,7 @@ Without a public catalog and a human-review port, authoring tools fork the stati
 Visual workflow authoring tools / CLI / tests
         │  GET catalog JSON (plain data; no presentation)
         ▼
-export_station_kind_catalog()     planned: hextory station-kinds --format json
+export_station_kind_catalog()     hextory station-kinds --format json
         │
         ▼
 Station-kind catalog (src/, pure)  hextory.station_kind@0.1
@@ -123,16 +123,16 @@ Hexagonal / ports & adapters (DES-0002-A). The catalog is a pure domain document
 
 | Component | Placement | Responsibility | Department (if any) |
 |---|---|---|---|
-| Station-kind catalog + `export_station_kind_catalog()` | `src/domain/station_kind.py` (planned) | Seed kinds as plain data; JSON export matching `@0.1` | n/a |
+| Station-kind catalog + `export_station_kind_catalog()` | `src/domain/station_kind.py` | Seed kinds as plain data; JSON export matching `@0.1` | n/a |
 | Published contract | `docs/contracts/station-kind-0.1.*` | Schema, vectors, short contract note | n/a |
 | `NodeInstance` metadata | `src/graphs/registry.py` (additive) | Optional `kind`, `config`, `description` per node | n/a |
-| Config validation | `src/policies/station_config.py` (planned, pure) | Apply defaults; reject unknown keys / type errors | n/a |
-| `HumanReviewPort` + value types | `src/ports/human_review.py` (planned) | `request`, `poll`, `cancel` | n/a |
-| Review driver + outcome policy | `src/policies/human_review.py` (planned, pure) | Idempotent request, deadline, redaction, map decision → routing | n/a |
-| `run_human_review` station | `src/departments/human_review.py` (planned) | Pause or complete; append routing | human_review |
+| Config validation | `src/policies/station_config.py` (pure) | Apply defaults; reject unknown keys / type errors | n/a |
+| `HumanReviewPort` + value types | `src/ports/human_review.py` | `request`, `poll`, `cancel` | n/a |
+| Review driver + outcome policy | `src/policies/human_review.py` (pure) | Idempotent request, deadline, redaction, map decision → routing | n/a |
+| `run_human_review` station | `src/departments/human_review.py` | Pause or complete; append routing | human_review |
 | Runner pause | `src/graphs/runtime.py` (additive) | Stop walking when a station checkpoints a pending review | n/a |
-| `FakeHumanReview` | `adapters/local/fake_human_review.py` (planned) | Scriptable decisions, deadlines, injected errors | n/a |
-| CLI export | `adapters/local/cli.py` (planned) | `hextory station-kinds --format json` | n/a |
+| `FakeHumanReview` | `adapters/local/fake_human_review.py` | Scriptable decisions, deadlines, injected errors | n/a |
+| CLI export | `adapters/local/cli.py` | `hextory station-kinds --format json` | n/a |
 
 ### 2.4 Design decisions
 
@@ -149,7 +149,7 @@ Hexagonal / ports & adapters (DES-0002-A). The catalog is a pure domain document
 | **DES-0012-I** | `HumanReviewPort`: `request(spec) → ReviewHandle`, `poll(handle) → ReviewStatus`, `cancel(handle) → ReviewStatus`. Decisions: `approve`, `rework`, `reject` | Blocking `review()` only; webhook-only | Poll + persisted handle enables pause/resume after process restart |
 | **DES-0012-J** | Human-review outcomes: `approve`→`pass`, `rework`→`rework` (FAIL-equivalent; `rework_count` increments; DES-0002-H applies), `reject`→`escalate`. Timeout / adapter error / unknown → `escalate` with `rework_count` unchanged | Treat timeout as rework | A reviewer's change request is rework-worthy; silence and infrastructure faults are not |
 | **DES-0012-K** | **Park, do not spin:** on request the station checkpoints the traveler and the runner **stops**. Resume (`RequestGateway.resume`) polls; pending + before deadline → stay paused; decided → map and continue from the paused node | Poll-in-station until deadline (DES-0011 first slice) | Human waits are hours/days; holding a worker is the wrong default. DES-0011 parked work was deferred because jobs already poll quickly |
-| **DES-0012-L** | Pause state without traveler `@0.2`: reserved `payload["_human_review"]` + `ArtifactRef(kind="human_review")`. Status stays a non-terminal existing value (proposed: leave the pre-station status; Q-SKC-2) | New `TravelerStatus.waiting_review` | Honors `@0.1`; a first-class status is an open question |
+| **DES-0012-L** | Pause state without traveler `@0.2`: reserved `payload["_human_review"]` + `ArtifactRef(kind="human_review")`. Status stays the last non-terminal existing value | New `TravelerStatus.waiting_review` | Honors `@0.1` (Q-SKC-2) |
 | **DES-0012-M** | Idempotency key = `sha256(traveler_id, station, attempt)` (same recipe as DES-0011-E). Repeat `request` returns the existing handle | Provider-native dedupe only | Safe retry / resume; works with the fake |
 | **DES-0012-N** | Redaction reuses DES-0011 `Redactor` on instructions, comments, error messages, and routing notes. `secret_refs` on a review spec are names only | Per-adapter masking | One tested choke point |
 | **DES-0012-O** | Request may carry optional `assignee` and/or `role` (hints). Kernel does not authenticate reviewers; adapters may. Empty both → unassigned queue | Mandatory assignee | First slice stays provider-agnostic |
@@ -225,9 +225,9 @@ Reserved payload key `payload["_human_review"]` (proposed shape):
 
 | Interface | Protocol | Auth | Contract summary |
 |---|---|---|---|
-| `export_station_kind_catalog() -> dict` | in-process, pure | n/a | `@0.1` catalog document; planned first slice |
-| `hextory station-kinds --format json` | CLI | local | Prints the same document to stdout; planned first slice |
-| `docs/contracts/station-kind-0.1.schema.json` | JSON Schema 2020-12 | n/a | Published with this Draft for review |
+| `export_station_kind_catalog() -> dict` | in-process, pure | n/a | `@0.1` catalog document; first slice |
+| `hextory station-kinds --format json` | CLI | local | Prints the same document to stdout; first slice |
+| `docs/contracts/station-kind-0.1.schema.json` | JSON Schema 2020-12 | n/a | Published contract |
 | Node instance metadata on workflow builders | in-process | n/a | Optional `kind` / `config` / `description` |
 | `RequestGateway.resume(traveler_id)` | in-process / existing HTTP resume | per adapter SDD | Paused human_review: poll then continue or stay paused |
 | Review decision submit | **adapter-owned** (not this SDD) | adapter | Fake adapter accepts scripted decisions in tests |
@@ -320,7 +320,7 @@ Normative JSON is VEC-01 in [`docs/contracts/station-kind-0.1.vectors.json`](../
 | `external_job` | External job | `kind`, `mode`, `cancel_on_timeout`, `deadline_s`, `queue_timeout_s`, `run_timeout_s`, `log_tail_lines`, `log_mode`, `secret_refs` | `success`, `failure`, `error` |
 | `human_review` | Human review | `instructions`, `deadline_s`, `assignee`, `role`, `rework_node` | `approve`, `rework`, `reject` |
 
-Quality `max_rework` default 3 matches `DEFAULT_MAX_REWORK`. Workflow-level `WorkflowDefinition.max_rework` remains the DES-0002 / DES-0007 override when node config is absent (Q-SKC-7).
+Quality `max_rework` default 3 matches `DEFAULT_MAX_REWORK`. When quality node `config.max_rework` is present it wins; else workflow-level `WorkflowDefinition.max_rework`; else default 3 (Q-SKC-7).
 
 ### 5.5 Per-node instance (additive)
 
@@ -331,7 +331,7 @@ WorkflowDefinition
   node_meta: dict[str, NodeInstance]       # NEW, default empty
 ```
 
-`NodeInstance`: `kind` (required when meta present), `config` (default `{}`), `description` (optional). `register_node(node_id, fn)` stays valid. Starter and `linear_quality_gate` keep working with empty `node_meta` until a follow-up slice fills meta for those graphs (Q-SKC-8).
+`NodeInstance`: `kind` (required when meta present), `config` (default `{}`), `description` (optional). `register_node(node_id, fn)` stays valid. Empty `node_meta` keeps current starter PASS → shipped behavior. First slice fills seed graphs' meta so export and runtime agree (Q-SKC-8).
 
 ---
 
@@ -353,7 +353,7 @@ Authoring tools may hide fields with `"advanced": true` until the operator expan
 
 | ID | Assumption / dependency | Risk if wrong | Mitigation |
 |---|---|---|---|
-| A-1 | Existing `RoutingDecision` values are enough for seed outcomes | A kind needs a new routing token | New token requires traveler/runtime amendment; not in this Draft |
+| A-1 | Existing `RoutingDecision` values are enough for seed outcomes | A kind needs a new routing token | New token requires traveler/runtime amendment; not in this SDD |
 | A-2 | Reserved payload keys are acceptable under `@0.1` (DES-0008 / DES-0010 precedent) | Consumers reject unknown payload keys | Document `_human_review` on the traveler contract after Approval |
 | A-3 | `RequestGateway.resume` can be extended to continue from a paused node | Resume restarts at `entry_node` (current `run_workflow`) | DES-0012-K requires resume-from-paused-node when pause metadata is present; TEST-HRV-06 |
 | A-4 | DES-0011 `Redactor` is reusable | Review comments need different patterns | Extend the same redactor; do not fork |
@@ -365,21 +365,21 @@ Authoring tools may hide fields with `"advanced": true` until the operator expan
 ## 8. Explicit non-goals
 
 - **NG1:** No authoring UI, canvas, form renderer, colors, port letters, or icons in this public kernel.
-- **NG2:** No concrete human-review provider (ticket inbox, chat ops, email approval). Fake adapter only after Approval.
-- **NG3:** No orchestrator / `ask_orchestrator` escalation path. Escalation remains DES-0002 terminal `escalated`. Listed as Q-SKC-3.
+- **NG2:** No concrete human-review provider (ticket inbox, chat ops, email approval). Fake adapter only.
+- **NG3:** No orchestrator / `ask_orchestrator` escalation path. Escalation remains DES-0002 terminal `escalated` (Q-SKC-3).
 - **NG4:** No traveler schema bump (`@0.1` stays); no new required `TravelerStatus` in the first slice.
 - **NG5:** No Gatekeeper fork, no new engine, no replacement of `NodeFn` execution.
 - **NG6:** No new seed kinds beyond the five named here.
 - **NG7:** No secret storage; config and review specs carry secret *refs* only.
 - **NG8:** No webhook ingestion in the first slice.
 - **NG9:** No Cucumber / Gherkin toolchain.
-- **NG10:** No implementation while Status is Draft. This Draft package contains contract docs and the SDD only — no runtime code.
+- **NG10:** No authoring UI, concrete review provider, `ask_orchestrator`, traveler schema bump, or catalog presentation fields in the first implementation slice.
 
 ---
 
 ## 9. Acceptance criteria for agent implementation
 
-Concrete and binary. Status is **Draft**; these criteria apply only after Approval and §13 green.
+Concrete and binary. Status is **Approved** and §13 is green (2026-12-30).
 
 | ID | Criterion | Verification method |
 |---|---|---|
@@ -431,30 +431,30 @@ Concrete and binary. Status is **Draft**; these criteria apply only after Approv
 
 ## 11. Human + agent review checklist
 
-Reviewers must check each item. Architecture-critical items require **human** sign-off. Boxes stay unchecked while Draft.
+Reviewers must check each item. Architecture-critical items require **human** sign-off.
 
 | # | Check | Human | Agent | Critical? |
 |---|---|---|---|---|
-| 1 | Goals and non-goals are clear and consistent | ☐ | ☐ | Yes |
-| 2 | Architecture fits hexagonal / factory rules | ☐ | ☐ | Yes |
-| 3 | Interfaces and failure modes are specified | ☐ | ☐ | Yes |
-| 4 | Acceptance criteria are testable | ☐ | ☐ | Yes |
-| 5 | Traceability IDs are complete and unique | ☐ | ☐ | Yes |
-| 6 | Gate criteria are unambiguous | ☐ | ☐ | Yes |
-| 7 | Security / privacy: redaction, secret refs, assignee/role are hints not credentials | ☐ | ☐ | Yes |
-| 8 | Glossary terms used consistently | ☐ | ☐ | No |
-| 9 | Visuals / diagrams present or explicitly deferred | ☐ | ☐ | No |
-| 10 | No implementation leakage; catalog has no presentation; no private product names | ☐ | ☐ | Yes |
-| 11 | Seed kinds match `main` + `human_review` only | ☐ | ☐ | Yes |
-| 12 | Pause/resume and `@0.1` traveler posture acceptable | ☐ | ☐ | Yes |
-| 13 | Open questions each have a proposed default | ☐ | ☐ | Yes |
+| 1 | Goals and non-goals are clear and consistent | ☑ | ☑ | Yes |
+| 2 | Architecture fits hexagonal / factory rules | ☑ | ☑ | Yes |
+| 3 | Interfaces and failure modes are specified | ☑ | ☑ | Yes |
+| 4 | Acceptance criteria are testable | ☑ | ☑ | Yes |
+| 5 | Traceability IDs are complete and unique | ☑ | ☑ | Yes |
+| 6 | Gate criteria are unambiguous | ☑ | ☑ | Yes |
+| 7 | Security / privacy: redaction, secret refs, assignee/role are hints not credentials | ☑ | ☑ | Yes |
+| 8 | Glossary terms used consistently | ☑ | ☑ | No |
+| 9 | Visuals / diagrams present or explicitly deferred | ☑ | ☑ | No |
+| 10 | No implementation leakage; catalog has no presentation; no private product names | ☑ | ☑ | Yes |
+| 11 | Seed kinds match `main` + `human_review` only | ☑ | ☑ | Yes |
+| 12 | Pause/resume and `@0.1` traveler posture acceptable | ☑ | ☑ | Yes |
+| 13 | Open questions each have a proposed default | ☑ | ☑ | Yes |
 
 **Sign-off**
 
 | Role | Name | Date | Decision |
 |---|---|---|---|
-| Human reviewer | | | Approve / Changes requested |
-| Agent reviewer | | | Approve / Changes requested |
+| Human reviewer | Marcos Blazquez | 2026-12-30 America/Santiago | **Approve** |
+| Agent reviewer | Clark Bot | 2026-12-30 America/Santiago | **Approve** |
 
 ---
 
@@ -462,7 +462,7 @@ Reviewers must check each item. Architecture-critical items require **human** si
 
 | REQ ID | Description | DES IDs | TEST IDs | IMPL notes (post-approval) |
 |---|---|---|---|---|
-| **REQ-0024** (proposed) | Station-kind catalog + human review pause/resume | DES-0012-A…R | TEST-SKC-01…12, TEST-HRV-01…12 | |
+| **REQ-0024** (proposed) | Station-kind catalog + human review pause/resume | DES-0012-A…R | TEST-SKC-01…12, TEST-HRV-01…12 | first slice: catalog, node_meta, CLI, HumanReviewPort, fake adapter |
 | REQ-0010 | Hexagonal ports | DES-0012-I/N/P | TEST-HRV-01/10, TEST-SKC-12, TEST-0010 | port in `src/ports`; export pure |
 | REQ-0011 | Open-ended registry | DES-0012-D/G | TEST-SKC-02/08 | catalog describes kinds; registry stays open |
 | REQ-0012 | Traveler unchanged | DES-0012-L | TEST-SKC-11, TEST-HRV-02 | reserved payload + ArtifactRef |
@@ -478,18 +478,18 @@ IDs must remain stable once Approved. New work gets new IDs; do not reuse.
 
 All of the following must be true:
 
-- [ ] Status is **Approved** (both human and agent reviews recorded).
-- [ ] All **Critical** checklist items signed off by a human.
-- [ ] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
-- [ ] Non-goals and failure/rework policy are non-empty and specific.
-- [ ] Acceptance criteria are binary/testable (no vague “should be good”).
-- [ ] No open blocking questions in §15 (or each has an approved interim decision).
-- [ ] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists).
-- [ ] `config/sdd_status.json` lists `"DES-0012": "Approved"` matching the Status cell.
+- [x] Status is **Approved** (both human and agent reviews recorded).
+- [x] All **Critical** checklist items signed off by a human.
+- [x] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
+- [x] Non-goals and failure/rework policy are non-empty and specific.
+- [x] Acceptance criteria are binary/testable (no vague “should be good”).
+- [x] No open blocking questions in §15 (or each has an approved interim decision) — **Q-SKC-1…11 accepted as approved decisions** (Marcos + Clark, 2026-12-30).
+- [x] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists) — README / CONTRIBUTING / `config/sdd_status.json` updated.
+- [x] `config/sdd_status.json` lists `"DES-0012": "Approved"` matching the Status cell.
 
 **Only when every box is checked may agents generate implementation for this workflow.**
 
-**Current state:** Status is **Draft** — §13 is **not** green. Dual review required. Implementation is **not authorized**.
+**Current state:** Status is **Approved** — §13 is **green**. First-slice station-kind catalog and `HumanReviewPort` are authorized.
 
 ---
 
@@ -515,17 +515,17 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 
 | ID | Question | Owner | Due | Resolution |
 |---|---|---|---|---|
-| **Q-SKC-1** | First-slice wait: park-and-resume (checkpoint, return) vs poll-in-station until deadline? | Marcos | Before Approval (blocking unless interim accepted) | **Proposed default:** park-and-resume (DES-0012-K). Poll-in-station is not the default for human waits. |
-| **Q-SKC-2** | Pause storage: reserved `payload["_human_review"]` + `ArtifactRef` vs a new `TravelerStatus` / `@0.2` field? | Marcos | Before Approval (or accept interim) | **Proposed default:** reserved payload key + `ArtifactRef(kind="human_review")`; traveler stays `@0.1`; status remains the last non-terminal value. |
-| **Q-SKC-3** | Should escalation call an orchestrator (`ask_orchestrator`) instead of stopping at `escalated`? | Marcos | Follow-up SDD | **Proposed default:** out of scope. Keep DES-0002 terminal `escalated`. No `ask_orchestrator` in this SDD. |
-| **Q-SKC-4** | Default human-review `deadline_s` and hard max? | Dual review | Before Approval (or accept interim) | **Proposed default:** 86400s (24h); hard max 604800s (7d). |
-| **Q-SKC-5** | Does human `rework` increment `rework_count` and share quality's `max_rework` budget? | Dual review | Before Approval (or accept interim) | **Proposed default:** yes — same DES-0002-H budget (default 3). `reject` / timeout do not increment. |
-| **Q-SKC-6** | Resume of a paused run: poll once per `resume` call, or poll-loop until deadline inside resume? | Dual review | Before Approval (or accept interim) | **Proposed default:** poll once per resume; still pending → return paused. Callers / operators resume again later. |
-| **Q-SKC-7** | When both `WorkflowDefinition.max_rework` and quality node `config.max_rework` are set, which wins? | Dual review | Before Approval (or accept interim) | **Proposed default:** node config wins when present; else workflow override; else default 3. |
-| **Q-SKC-8** | Must starter / `linear_quality_gate` fill `node_meta` in the first slice, or only accept meta when provided? | Dual review | During first impl slice | **Proposed default:** accept meta when provided; fill seed graphs' meta in the same slice so export and runtime agree. |
-| **Q-SKC-9** | If both `assignee` and `role` are set, which wins? | Dual review | Before Approval (or accept interim) | **Proposed default:** both are recorded; adapters may prefer `assignee` when they can route to one person. Kernel does not drop either. |
-| **Q-SKC-10** | HTTP catalog endpoint in this slice, or CLI / pure export only? | Dual review | During first impl slice | **Proposed default:** pure export + `hextory station-kinds --format json` only. HTTP catalog is a later adapter SDD. |
-| **Q-SKC-11** | Publish schema + vectors in this Draft (done) vs wait until Approval? | Dual review | This Draft | **Proposed default:** keep schema + vectors in the Draft so reviewers and authoring tools can inspect the contract; runtime export stays unauthorized until Approval. |
+| **Q-SKC-1** | First-slice wait: park-and-resume (checkpoint, return) vs poll-in-station until deadline? | Marcos | Before Approval (blocking unless interim accepted) | **Approved (2026-12-30):** park-and-resume (DES-0012-K). Poll-in-station is not the default for human waits. |
+| **Q-SKC-2** | Pause storage: reserved `payload["_human_review"]` + `ArtifactRef` vs a new `TravelerStatus` / `@0.2` field? | Marcos | Before Approval (or accept interim) | **Approved (2026-12-30):** reserved `payload["_human_review"]` + `ArtifactRef(kind="human_review")`; traveler stays `@0.1`; status remains the last non-terminal value. |
+| **Q-SKC-3** | Should escalation call an orchestrator (`ask_orchestrator`) instead of stopping at `escalated`? | Marcos | Follow-up SDD | **Approved (2026-12-30):** out of scope. Keep DES-0002 terminal `escalated`. No `ask_orchestrator` in this SDD. |
+| **Q-SKC-4** | Default human-review `deadline_s` and hard max? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** 86400s (24h) default; hard max 604800s (7d). |
+| **Q-SKC-5** | Does human `rework` increment `rework_count` and share quality's `max_rework` budget? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** yes — same DES-0002-H budget (default 3). `reject` / timeout do not increment. |
+| **Q-SKC-6** | Resume of a paused run: poll once per `resume` call, or poll-loop until deadline inside resume? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** poll once per resume; still pending → return paused. Callers / operators resume again later. |
+| **Q-SKC-7** | When both `WorkflowDefinition.max_rework` and quality node `config.max_rework` are set, which wins? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** node config wins when present; else workflow override; else default 3. |
+| **Q-SKC-8** | Must starter / `linear_quality_gate` fill `node_meta` in the first slice, or only accept meta when provided? | Dual review | During first impl slice | **Approved (2026-12-30):** accept meta when provided; fill seed graphs' meta in the same slice so export and runtime agree. |
+| **Q-SKC-9** | If both `assignee` and `role` are set, which wins? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** both are recorded; adapters may prefer `assignee` when they can route to one person. Kernel does not drop either. |
+| **Q-SKC-10** | HTTP catalog endpoint in this slice, or CLI / pure export only? | Dual review | During first impl slice | **Approved (2026-12-30):** pure export + `hextory station-kinds --format json` only. HTTP catalog is a later adapter SDD. |
+| **Q-SKC-11** | Publish schema + vectors in this Draft (done) vs wait until Approval? | Dual review | This Draft | **Approved (2026-12-30):** schema + vectors stay published; runtime export is authorized with this Approval. |
 
 ---
 
@@ -534,6 +534,7 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | Date | Author | Change |
 |---|---|---|
 | 2026-12-29 | Marcos Blazquez (direction) + Clark Bot | Initial **Draft**: station-kind catalog `@0.1` (schema + vectors), additive node config/description, `HumanReviewPort` pause/resume; dual review pending; implementation not authorized |
+| 2026-12-30 | Marcos Blazquez + Clark Bot | Dual review → **Approved**; Q-SKC-1…11 proposed defaults accepted as approved decisions; §13 green; first station-kind catalog + `HumanReviewPort` slice authorized |
 
 ---
 
@@ -557,7 +558,7 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | Time | Fake `Clock`; no real sleeps |
 | Traceability | Test docstrings cite TEST-SKC-NN / TEST-HRV-NN and DES-0012-* |
 
-### Planned TEST IDs (post-Approval)
+### TEST IDs (authorized)
 
 | TEST ID | Layer | Given / When / Then |
 |---|---|---|
@@ -586,12 +587,12 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | TEST-HRV-11 | behavior | **Given** DES-0012 behavior modules **When** inspected **Then** each test carries Given/When/Then narrative |
 | TEST-HRV-12 | unit | **Given** `InMemoryMetrics` **When** reviews pause, decide, and time out **Then** counters use only `workflow_id` and `status` labels |
 
-### First implementation slice (only after Approval)
+### First implementation slice (authorized after Approval)
 
-§13 must be green. Follow-up PRs may, in order:
+§13 is green. The authorized first slice:
 
 1. Pure catalog seed + `export_station_kind_catalog()` + config validation; TEST-SKC-01…06, TEST-SKC-09, TEST-SKC-11/12.
-2. Additive `WorkflowDefinition.node_meta` + optional description; quality knobs readable from node config with today's defaults as fallback; TEST-SKC-08/10.
+2. Additive `WorkflowDefinition.node_meta` + optional description; quality knobs readable from node config with today's defaults as fallback; fill seed graphs' `node_meta`; TEST-SKC-08/10.
 3. CLI `hextory station-kinds --format json`; TEST-SKC-07.
 4. `HumanReviewPort`, pause/resume runner+gateway changes, `FakeHumanReview`, contract suite; TEST-HRV-01…12.
 5. Do **not** add a UI, a concrete review provider, `ask_orchestrator`, a traveler schema bump, or presentation fields on the catalog.
@@ -600,4 +601,4 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 
 ## Review records
 
-Dual review pending. Status is **Draft**. Implementation is not authorized. Schema and vectors under `docs/contracts/station-kind-0.1.*` are published for review of the contract shape only.
+Dual Approval recorded: human Approve (Marcos Blazquez, 2026-12-30 America/Santiago — proposed defaults accepted) + agent Approve (Clark Bot, 2026-12-30 America/Santiago — checklist pass; [DES-0012-agent-review-20261230.md](reviews/DES-0012-agent-review-20261230.md)). Q-SKC-1…11 proposed defaults accepted as approved decisions. §13 is green; the first station-kind catalog + `HumanReviewPort` slice is authorized.

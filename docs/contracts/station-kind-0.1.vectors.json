@@ -1,6 +1,6 @@
 {
   "schema": "hextory.station_kind@0.1",
-  "description": "Shared test vectors for DES-0012 station-kind catalog documents. schema_valid=true documents MUST validate against station-kind-0.1.schema.json; schema_valid=false documents MUST be rejected. Runtime export and form rendering are first-slice work after Approval.",
+  "description": "Shared test vectors for DES-0012 station-kind catalog documents. schema_valid=true documents MUST validate against station-kind-0.1.schema.json; schema_valid=false documents MUST be rejected. Runtime export is first-slice work under Approved DES-0012.",
   "vectors": [
     {
       "id": "VEC-01",

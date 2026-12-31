@@ -14,6 +14,8 @@ from src.domain.statuses import TravelerStatus
 from src.domain.traveler import DigitalTraveler
 from src.graphs.registry import WorkflowDefinition
 from src.graphs.runtime import resolve_next_node
+from src.policies.human_review import pending_human_review, pending_human_review_node
+from src.policies.station_config import validate_node_config
 from src.ports.checkpointer import Checkpointer
 
 
@@ -44,21 +46,26 @@ def compile_workflow(
     *,
     checkpointer: Optional[Checkpointer] = None,
     max_steps: int = 64,
+    start_node: Optional[str] = None,
 ):
     """Build and compile a LangGraph StateGraph from an open-ended registry definition."""
     if not definition.nodes:
         raise ValueError(f"workflow {definition.workflow_id} has no nodes")
-    if definition.entry_node not in definition.nodes:
+    entry = start_node or definition.entry_node
+    if entry not in definition.nodes:
         raise KeyError(
-            f"entry_node={definition.entry_node!r} missing from workflow {definition.workflow_id}"
+            f"entry_node={entry!r} missing from workflow {definition.workflow_id}"
         )
 
     builder: StateGraph = StateGraph(_GraphState)
 
     for node_id, fn in definition.nodes.items():
-        builder.add_node(node_id, _make_node(node_id, fn, checkpointer=checkpointer))
+        builder.add_node(
+            node_id,
+            _make_node(node_id, fn, definition=definition, checkpointer=checkpointer),
+        )
 
-    builder.add_edge(START, definition.entry_node)
+    builder.add_edge(START, entry)
 
     for node_id in definition.nodes:
         targets = {e.target for e in definition.edges if e.source == node_id}
@@ -77,10 +84,14 @@ def _make_node(
     node_id: str,
     fn,
     *,
+    definition: WorkflowDefinition,
     checkpointer: Optional[Checkpointer],
 ):
     def node(state: _GraphState) -> dict[str, Any]:
         traveler = _coerce_traveler(state["traveler"])
+        meta = definition.node_meta.get(node_id)
+        if meta is not None:
+            validate_node_config(meta.kind, meta.config)
         traveler = fn(traveler)
         steps = int(state.get("steps") or 0) + 1
         if checkpointer is not None:
@@ -100,6 +111,8 @@ def _make_router(definition: WorkflowDefinition, source: str, *, max_steps: int)
             return END
         if _is_terminal(definition, traveler):
             return END
+        if pending_human_review(traveler) is not None:
+            return END
         nxt = resolve_next_node(definition, source, traveler)
         return nxt if nxt is not None else END
 
@@ -118,10 +131,13 @@ class LangGraphRunner:
         checkpointer: Optional[Checkpointer] = None,
         max_steps: int = 64,
     ) -> DigitalTraveler:
+        paused = pending_human_review_node(traveler)
+        start_node = paused if paused and paused in definition.nodes else None
         graph = compile_workflow(
             definition,
             checkpointer=checkpointer,
             max_steps=max_steps,
+            start_node=start_node,
         )
         result = graph.invoke(
             {

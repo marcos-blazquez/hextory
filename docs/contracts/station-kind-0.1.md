@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | **Schema id** | `hextory.station_kind@0.1` |
-| **Authority** | [DES-0012](../design/0012-station-kind-catalog-and-human-review.md) (**Draft** — not an implementation gate) |
+| **Authority** | [DES-0012](../design/0012-station-kind-catalog-and-human-review.md) (**Approved**) |
 | **JSON Schema** | [`station-kind-0.1.schema.json`](station-kind-0.1.schema.json) (JSON Schema 2020-12) |
 | **Shared vectors** | [`station-kind-0.1.vectors.json`](station-kind-0.1.vectors.json) |
 | **Traveler** | Unchanged [`hextory.digital_traveler@0.1`](digital-traveler-0.1.md) |
 
 Language-neutral catalog of station kinds so visual workflow authoring tools can render palettes and config forms from public kernel data. No private copy of kind names or fields.
 
-**Draft posture:** DES-0012 is not Approved. These files freeze the proposed contract shape for dual review. Runtime export (`export_station_kind_catalog`, `hextory station-kinds --format json`) is planned for the first implementation slice after Approval.
+**Approved posture:** DES-0012 is Approved. These files are the published `@0.1` contract. Runtime export (`export_station_kind_catalog`, `hextory station-kinds --format json`) is authorized in the first implementation slice.
 
 ## Documents
 
