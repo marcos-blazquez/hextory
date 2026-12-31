@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ub-mode-leaf-checklist/1",
+  "title": "Ub-mode leaf checklist",
+  "description": "One Python function leaf. The agent cannot close it unless validate_leaf.py exits 0 on this record plus the Crapper edn, Dryer edn, Mutator edn, LCOV, commands, and git SHA. Do not store percentage or combined_percentage. Unknown metrics are null, never 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "repo",
+    "sha",
+    "state",
+    "function",
+    "commands",
+    "coverage",
+    "outputs",
+    "mutator_exit_code",
+    "after"
+  ],
+  "properties": {
+    "schema": { "const": "ub-mode-leaf-checklist/1" },
+    "repo": { "const": "marcos-blazquez/hextory" },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "Git SHA the three tools were run against. The same value is passed as --sha."
+    },
+    "state": {
+      "type": "string",
+      "enum": ["not_started", "in_progress", "done", "blocked"],
+      "description": "Agent-written state. done is ignored unless the measured bars hold."
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "name", "file", "start_line", "end_line"],
+      "properties": {
+        "namespace": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "file": { "type": "string", "minLength": 1 },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["coverage", "crapper", "dryer", "mutator", "mutator_test"],
+      "properties": {
+        "coverage": { "type": "string", "minLength": 1 },
+        "crapper": { "type": "string", "minLength": 1 },
+        "dryer": { "type": "string", "minLength": 1 },
+        "mutator": { "type": "string", "minLength": 1 },
+        "mutator_test": { "type": "string", "minLength": 1 }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exit_code", "lcov"],
+      "properties": {
+        "exit_code": { "type": "integer" },
+        "lcov": { "type": "string", "minLength": 1 }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crapper", "dryer", "mutator"],
+      "properties": {
+        "crapper": { "type": "string", "minLength": 1 },
+        "dryer": { "type": "string", "minLength": 1 },
+        "mutator": { "type": "string", "minLength": 1 }
+      }
+    },
+    "mutator_exit_code": { "type": "integer" },
+    "after": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crapper", "mutator", "dryer_pairs_ge_0_8"],
+      "properties": {
+        "crapper": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "crap", "complexity", "coverage"],
+          "properties": {
+            "status": { "type": "string", "enum": ["measured", "unknown"] },
+            "crap": { "type": ["number", "null"] },
+            "complexity": { "type": ["number", "null"] },
+            "coverage": { "type": ["number", "null"] }
+          }
+        },
+        "mutator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "killed", "survived", "uncovered"],
+          "properties": {
+            "status": { "type": "string", "enum": ["measured", "unknown"] },
+            "killed": { "type": ["integer", "null"] },
+            "survived": { "type": ["integer", "null"] },
+            "uncovered": { "type": ["integer", "null"] }
+          }
+        },
+        "dryer_pairs_ge_0_8": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "other_file",
+              "other_start_line",
+              "other_end_line",
+              "score",
+              "other_namespace",
+              "other_name"
+            ],
+            "properties": {
+              "other_file": { "type": "string", "minLength": 1 },
+              "other_start_line": { "type": "integer", "minimum": 1 },
+              "other_end_line": { "type": "integer", "minimum": 1 },
+              "score": { "type": "number" },
+              "other_namespace": { "type": ["string", "null"] },
+              "other_name": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

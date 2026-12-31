@@ -14,6 +14,7 @@ from typing import Optional
 from adapters.local.echo_llm import llm_from_env
 from adapters.local.memory_checkpointer import MemoryCheckpointer
 from adapters.local.sdd_status_reader import LocalSddStatusReader
+from adapters.local.variable_source import default_variable_wiring
 from src.gateway.request_gateway import RequestGateway
 from src.graphs.registry import GraphRegistry
 from src.graphs.runtime import PureGraphRunner
@@ -26,6 +27,7 @@ from src.ports.idempotency import IdempotencyStore, InMemoryIdempotencyStore
 from src.ports.llm import LlmPort, NullLlm
 from src.ports.journey import InflightTracker, JourneyPort
 from src.ports.metrics import MetricsPort
+from src.ports.variable_resolver import EnvironmentSource, VariableResolverPort
 
 
 def _repo_root() -> Path:
@@ -45,6 +47,8 @@ def build_gateway(
     metrics: Optional[MetricsPort] = None,
     journey: Optional[JourneyPort] = None,
     inflight: Optional[InflightTracker] = None,
+    variable_resolver: Optional[VariableResolverPort] = None,
+    environment_source: Optional[EnvironmentSource] = None,
 ) -> tuple[RequestGateway, Checkpointer]:
     """Build gateway with on-prem ports.
 
@@ -93,6 +97,10 @@ def build_gateway(
         idem = PostgresIdempotencyStore(dsn)
 
     selected = runner if runner is not None else PureGraphRunner()
+    resolver, env_source = default_variable_wiring(
+        variable_resolver=variable_resolver,
+        environment_source=environment_source,
+    )
     gateway = RequestGateway(
         gatekeeper=gatekeeper,
         registry=registry,
@@ -102,5 +110,7 @@ def build_gateway(
         metrics=metrics,
         journey=journey,
         inflight=inflight,
+        variable_resolver=resolver,
+        environment_source=env_source,
     )
     return gateway, cp

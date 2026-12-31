@@ -45,3 +45,13 @@ def test_src_does_not_import_langgraph():
             if mod == "langgraph" or mod.startswith("langgraph."):
                 offenders.append(f"{path.relative_to(REPO)} imports {mod}")
     assert offenders == [], "src must not import langgraph:\n" + "\n".join(offenders)
+
+
+def test_src_does_not_import_scripts():
+    """Hexagonal: src never imports scripts/ tooling."""
+    offenders: list[str] = []
+    for path in _iter_py_files(SRC):
+        for mod in _imported_modules(path):
+            if mod == "scripts" or mod.startswith("scripts."):
+                offenders.append(f"{path.relative_to(REPO)} imports {mod}")
+    assert offenders == [], "src must not import scripts:\n" + "\n".join(offenders)
