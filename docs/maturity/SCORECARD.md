@@ -2,42 +2,42 @@
 
 | Field | Value |
 |---|---|
-| **Date** | 2026-12-28 02:15 America/Santiago |
-| **Stage** | Operational dark factory (candidate) — DES-0007 `linear_quality_gate` + DES-0008 VariableResolverPort in tree; U1–U5 eval/trajectory/rework/manifest landed; offline `eval-export` JSONL; DES-0010 operated observability still **Draft** (#109); DES-0003/0009 Draft; approvals≥1 expectation waived |
-| **Latest pulse** | [R-0102](reports/R-0102-20261228-0215.md) |
-| **Scorers** | Cursor Cloud Agent (code-PR fold-in); prior: Clark Bot + Marcos Blazquez + New Bot |
+| **Date** | 2026-12-30 21:55 America/Santiago |
+| **Stage** | Operational dark factory (candidate) — DES-0009 run bind, DES-0010 operated observability, DES-0011 ExternalJobPort, DES-0012 station-kind catalog + HumanReviewPort, DES-0013 GitHub Actions + HTTP providers, and DES-0014 first slice (`ModelPort` / `model_step` / `branch` / run inputs) in tree; DES-0003 Draft; AWS-SMOKE-003 not run; approvals≥1 expectation waived |
+| **Latest pulse** | [R-0103](reports/R-0103-20261230-2148.md) |
+| **Scorers** | Cursor Cloud Agent (code-PR fold-in); prior: Clark Bot + Marcos Blazquez |
 | **Method** | Per [ASPECTS.md](ASPECTS.md); each aspect 0–100; overall = mean |
 
 ## Scores
 
 | # | Aspect | Score (0–100) | Rationale |
 |---|---|---|---|
-| 1 | Vision clarity | **80** | DES-0001/0002/0004/0005/0006/**0007**/**0008** **Approved**; second workflow (`linear_quality_gate`) is now named and implemented. DES-0003 + DES-0009 remain Draft. |
-| 2 | Design-doc coverage | **84** | TEMPLATE + **seven** Approved SDDs including workflow SDD DES-0007; `linear_quality_gate` registered (#116). Draft Studio + Draft DES-0009 remain. One additional Approved workflow is a real coverage lift, not full catalog coverage. |
-| 3 | Review rigor (dual human+agent) | **76** | **Seven** dual Approvals (DES-0007 dual Approve #108). Dual SDD Approve is the review-rigor signal; `required_approving_review_count: 0` is **paused/waived** (2026-09-19 solo-author interim) — not an active gap. DES-0009 dual review still TBD. |
-| 4 | Traceability (REQ↔DES↔IMPL↔TEST) | **88** | DES-0008 VariableResolverPort + TEST-VAR-* (#111); DES-0007 TEST-LQG-* (#116); EvalPort / trajectory / ReworkStopReason / ArtifactManifest (#112–#115); this PR adds eval-export tests. Q-LQG-4 workflow↔SDD bind still deferred. |
-| 5 | Architecture purity (hexagonal isolation) | **89** | Pure `src/` + ports; open GraphRegistry now holds `starter_factory` and `linear_quality_gate`; eval-export stays pydantic/stdlib in `src/domain`. Residual adapter-surface polish remains. |
-| 6 | Determinism, testability & readable core | **89** | `tests/{unit,behavior,adapters}`; GWT BDD-style not Cucumber; deterministic JSONL (`sort_keys`) + trajectory snapshots. Box pytest **297 passed / 4 skipped**. Formal testing-layer SDD still TBD. |
-| 7 | Automation of design gates (CI/process) | **85** | Gatekeeper + Q-GATE-1 + `ci_design_gates.py` + ruleset **requires** design-gates + pytest on PR→main. Approvals=0 / not strict up-to-date are **paused/waived** for solo-author interim (2026-09-19) — do not re-list as blockers. Process machinery itself is unchanged. |
-| 8 | Factory observability (traces, quality loops) | **77** | First-slice MetricsPort + `/metrics` held. Local journey inspection improved: `hextory trajectory` (#113), eval scores (#112), rework stop reasons (#114), artifact manifests (#115), offline eval-export JSONL. **Not** production-grade ops: DES-0010 (#109) is still **Draft**; no operated scrape/alerts; AWS-SMOKE metrics still deferred. |
-| 9 | Multi-target deploy readiness | **86** | Local CLI + on-prem FastAPI/JWT/Postgres/Compose + **AWS** Lambda/DynamoDB/moto + LocalStack Compose + **AWS-SMOKE-001** + **AWS-SMOKE-002 SUCCEEDED**. eval-export is local/offline only. CI must not deploy (NG1). |
-| 10 | Public project readiness | **87** | Public GitHub + MIT + README + CONTRIBUTING; **v0.1.0**; ruleset active; traveler contract; issue/PR templates. README now documents `eval-export`. No CoC/SECURITY yet. |
+| 1 | Vision clarity | **83** | DES-0001/0002/0004–**0014** **Approved**. DES-0003 remains Draft. |
+| 2 | Design-doc coverage | **88** | TEMPLATE + **thirteen** Approved SDDs including DES-0009–0014 and published `hextory.station_kind@0.1`. Still only two named workflows. |
+| 3 | Review rigor (dual human+agent) | **81** | Dual Approvals now include DES-0009 (#124), DES-0010/0011 (#119), DES-0012 (#126), DES-0013 (#125), and DES-0014 (this PR). `required_approving_review_count: 0` remains **paused/waived** (2026-09-19) — not an active gap. |
+| 4 | Traceability (REQ↔DES↔IMPL↔TEST) | **90** | TEST-RUN-* (#124), TEST-OOB-* (#122), TEST-EXJ-* (#121), TEST-SKC-* / TEST-HRV-* (#126), TEST-GHA-* / TEST-HJP-* (#125), TEST-MDL/BRN/RIN-* (this PR). TEST-AGT-* / TEST-EOR-* deferred. Q-LQG-4 still deferred. |
+| 5 | Architecture purity (hexagonal isolation) | **90** | Pure `src/` + ports; `ModelPort` + `HumanReviewPort`; catalog export in `src/domain`; FakeModel and ExternalJob providers stay in adapters. DES-0012 seed catalog stays five kinds. |
+| 6 | Determinism, testability & readable core | **90** | `tests/{unit,behavior,adapters,contracts}`; GWT BDD-style not Cucumber; FakeModel and recorded provider fakes deterministic. Box pytest **572 passed / 1 skipped**. Formal testing-layer SDD still TBD. |
+| 7 | Automation of design gates (CI/process) | **85** | Gatekeeper + Q-GATE-1 + `ci_design_gates.py` + ruleset **requires** design-gates + pytest on PR→main. ub-mode validators are local, not CI gates. Approvals=0 remains **paused/waived**. |
+| 8 | Factory observability (traces, quality loops) | **85** | DES-0010 first slice in tree: scrape, alerts-as-code, journeys, AWS EMF format tests (#122); OTLP exporter (#120). AWS-SMOKE-003 still **NOT RUN**. |
+| 9 | Multi-target deploy readiness | **87** | Local + on-prem + AWS first slices + AWS-SMOKE-001/002 held; AWS EMF wiring landed. DES-0013 providers are job adapters, not a new deploy target. Live AWS-SMOKE-003 not run. CI must not deploy (NG1). |
+| 10 | Public project readiness | **90** | Public GitHub + MIT + README + CONTRIBUTING + CoC + SECURITY; v0.1.0; ruleset active; traveler + station-kind contracts; issue/PR templates. |
 
 ### Overall maturity
 
 | Metric | Value |
 |---|---|
-| Sum of aspect scores | 80+84+76+88+89+89+85+77+86+87 = **841** |
-| **Overall maturity** | **84.1** |
+| Sum of aspect scores | 83+88+81+90+90+90+85+85+87+90 = **869** |
+| **Overall maturity** | **86.9** |
 | Band | **70–89 — Operational dark factory (candidate)** |
 | Meets ≥90? | **NO** |
-| Delta vs R-0101 | **+1.9** (82.2 -> 84.1) — landed DES-0007/0008 IMPL + U1–U5 + eval-export; OBS remains first-slice because DES-0010 is Draft |
+| Delta vs R-0102 | **+2.8** (84.1 -> 86.9) — landed #119–#126 on `main` plus DES-0014 Approval + slice 1; AWS-SMOKE-003 still not run |
 
 ## Next actions
 
-1. Deepen observability beyond first slice (operated scrape/alerts / traveler-journey visibility) — aspect 8 toward 85+. DES-0010 remains Draft (#109) and is **not** implemented here.
-2. Optional: dual-review DES-0009 (RequestGateway run bind) when ready — does not substitute for operated observability.
-3. Optional: CoC / security basics for residual aspect-10 gap.
+1. Optional later DES-0014 slices: `agent_step` + end-of-run actions (TEST-AGT-* / TEST-EOR-*).
+2. Manual opt-in AWS-SMOKE-003 for live EMF / journey evidence (never from CI).
+3. Optional: third named workflow SDD to deepen aspect 2.
 4. Keep DES-0003 Draft ideation only — no product UI; out-of-tree consumers stay out of public kernel score.
 5. Continue scheduled pulses until overall ≥ 90; do not invent score lifts without new evidence.
 6. When convenient: refresh Mac Documents SoT working tree from GitHub `main`.
@@ -50,6 +50,8 @@
 
 | Date | Author | Change |
 |---|---|---|
+| 2026-12-30 21:55 | Cursor Cloud Agent | R-0103 rescore after rebase onto `main` with #125/#126: overall **86.9** (+2.8 vs R-0102); scored from `main` after #119–#126 plus this PR; AWS-SMOKE-003 still not run; approvals=0 waiver intact |
+| 2026-12-30 21:48 | Cursor Cloud Agent | R-0103 fold-in with DES-0014 PR: overall **86.3** (+2.2 vs R-0102); scored from `main` after #119–#124 plus this PR; AWS-SMOKE-003 still not run; approvals=0 waiver intact |
 | 2026-12-28 02:15 | Cursor Cloud Agent | R-0102 fold-in with eval-export PR: overall **84.1** (+1.9 vs R-0101); DES-0007/0008 IMPL + U1–U5 evidenced; OBS held honest (DES-0010 Draft); approvals=0 waiver intact |
 | 2026-09-25 19:15 | Clark Bot | Pulse R-0101: overall **82.2** (Δ0 vs R-0100); tip `be90211` / PR #106 baseline; blockers SAME; scheduled weekday after R-0100 |
 | 2026-09-25 18:15 | Clark Bot | Pulse R-0100: overall **82.2** (Δ0 vs R-0099); tip `7a0f56c` / PR #105 baseline; blockers SAME; scheduled weekday after R-0099 |

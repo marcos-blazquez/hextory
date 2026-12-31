@@ -65,6 +65,7 @@ Python **3.11+**. See [`README.md`](README.md) for layout and CLI notes.
 | [DES-0011](docs/design/0011-external-job-port.md) | Approved | `ExternalJobPort` (provider-agnostic external jobs: start/poll/logs/cancel) — first slice authorized (impl follow-up) |
 | [DES-0012](docs/design/0012-station-kind-catalog-and-human-review.md) | Approved | Station-kind catalog (`hextory.station_kind@0.1`) + `HumanReviewPort` — first slice in tree |
 | [DES-0013](docs/design/0013-external-job-providers-github-actions-http.md) | Approved | GitHub Actions + generic HTTP `ExternalJobPort` providers — first slice authorized |
+| [DES-0014](docs/design/0014-agent-and-model-ports.md) | Approved | `ModelPort`, `model_step` / `agent_step` / `branch`, declared run inputs, end-of-run actions — first slice in tree |
 
 GitHub issue and PR templates under [`.github/`](.github/) ask for related **DES-####** and gate status when relevant.
 
