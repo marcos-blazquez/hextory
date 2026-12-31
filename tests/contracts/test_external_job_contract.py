@@ -19,6 +19,8 @@ from src.ports.external_job import (
     JobState,
     LogMode,
 )
+from tests.adapters.fakes.github_actions import GitHubActionsFake
+from tests.adapters.fakes.http_job import HttpJobFake
 
 AdapterFactory = Callable[[], ExternalJobPort]
 
@@ -32,9 +34,46 @@ def _fake() -> FakeExternalJobs:
     )
 
 
+def _github_actions() -> ExternalJobPort:
+    from adapters.external_jobs.github_actions import GitHubActionsExternalJobs
+
+    fake = GitHubActionsFake(token="gha-test-token")
+    return GitHubActionsExternalJobs(
+        secret_lookup=lambda ref: "gha-test-token" if ref == "gha_token" else None,
+        api_base="https://github.test",
+        artifact_dir="/tmp/hextory-gha-contract",
+        transport=fake,
+        lookup_sleep=lambda _s: None,
+        owner="acme",
+        repo="widgets",
+        workflow="build.yml",
+        ref="main",
+        default_secret_refs=["gha_token"],
+    )
+
+
+def _http_job() -> ExternalJobPort:
+    from adapters.external_jobs.http_job import HttpJobExternalJobs
+
+    fake = HttpJobFake(token="http-test-token")
+    return HttpJobExternalJobs(
+        secret_lookup=lambda ref: "http-test-token" if ref == "http_token" else None,
+        start_url="https://jobs.test/jobs",
+        poll_url="https://jobs.test/jobs/{job_id}",
+        logs_url="https://jobs.test/jobs/{job_id}/logs",
+        cancel_url="https://jobs.test/jobs/{job_id}/cancel",
+        artifact_dir="/tmp/hextory-http-contract",
+        transport=fake,
+        secret_ref="http_token",
+        default_secret_refs=["http_token"],
+    )
+
+
 # Future adapters append here. Each factory must return a fresh port.
 ADAPTERS: list[tuple[str, AdapterFactory]] = [
     ("fake", _fake),
+    ("github_actions", _github_actions),
+    ("http_job", _http_job),
 ]
 
 
