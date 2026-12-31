@@ -4,22 +4,22 @@
 |---|---|
 | **Doc ID** | DES-0014 |
 | **Title** | ModelPort, `model_step` / `agent_step` / `branch` stations, declared run inputs, and end-of-run actions |
-| **Status** | Draft |
+| **Status** | **Approved** |
 | **Authors** | Marcos Blazquez (direction) + Clark Bot (draft) |
-| **Reviewers (human)** | TBD — Marcos Blazquez |
-| **Reviewers (agent)** | TBD — Clark Bot |
+| **Reviewers (human)** | Marcos Blazquez (2026-12-30 — Approve, proposed defaults accepted) |
+| **Reviewers (agent)** | Clark Bot (2026-12-30 — checklist pass; see review record) |
 | **Created** | 2026-12-29 |
-| **Last updated** | 2026-12-29 |
+| **Last updated** | 2026-12-30 (dual Approve) |
 | **Related REQs** | REQ-0010 (hexagonal ports); REQ-0011 (open-ended graphs); REQ-0012 (traveler); REQ-0013 (gateway / interceptors); REQ-0014 (quality outcomes / rework); REQ-0015 (TDD + BDD-style testing); REQ-0020 (env + in-flow vars, DES-0008); REQ-0021 (run bind, DES-0009); REQ-0023 (external jobs, DES-0011); proposed **REQ-0024** (runnable model / agent / branch stations, declared run inputs, end-of-run actions) |
 | **Supersedes** | none — **extends** `LlmPort` (`src/ports/llm.py`) backward compatibly |
-| **Depends on** | [DES-0001](0001-hextory-vision.md) (**Approved**), [DES-0002](0002-factory-engine.md) (**Approved**), [DES-0008](0008-env-and-flow-variables.md) (**Approved**), [DES-0011](0011-external-job-port.md) (**Approved**); related: [DES-0003](0003-workflow-studio.md) (**Draft**, authoring canvas), [DES-0006](0006-factory-observability.md) (**Approved**) / [DES-0010](0010-operated-observability.md) (**Approved**) for metrics and journeys, [DES-0009](0009-request-gateway-run-bind.md) (**Draft** on `main`) for run create, **DES-0012** (station-kind catalog — related; not in tree on `main` at draft time) |
-| **Implementation** | **Not authorized** while Status is Draft — no `ModelPort` wiring, no new station kinds, no run-input bind, no end-of-run hooks, and no provider adapters claimed as shipped from this Draft |
+| **Depends on** | [DES-0001](0001-hextory-vision.md) (**Approved**), [DES-0002](0002-factory-engine.md) (**Approved**), [DES-0008](0008-env-and-flow-variables.md) (**Approved**), [DES-0009](0009-request-gateway-run-bind.md) (**Approved**), [DES-0011](0011-external-job-port.md) (**Approved**); related: [DES-0003](0003-workflow-studio.md) (**Draft**, authoring canvas), [DES-0006](0006-factory-observability.md) (**Approved**) / [DES-0010](0010-operated-observability.md) (**Approved**) for metrics and journeys, **DES-0012** (station-kind catalog — related; catalog field list frozen in §5.6) |
+| **Implementation** | **Authorized** for the first slice per §9 / §13 and the end-of-doc slice list — `ModelPort` + `LlmPort` façade, `FakeModel`, `model_step`, `branch`, declared run inputs, catalog records, TEST-MDL-* / TEST-BRN-* / TEST-RIN-*. `agent_step` and end-of-run actions are authorized later slices. Provider adapters remain out of scope. |
 
 ---
 
 ## 0. Document posture
 
-This SDD is a **Draft** design gate so visual workflow authoring tools can place **agent**, **model / orchestrator**, and **branch** stations that the factory can actually run.
+This SDD (now **Approved**) is the design gate so visual workflow authoring tools can place **agent**, **model / orchestrator**, and **branch** stations that the factory can actually run.
 
 Today:
 
@@ -29,9 +29,9 @@ Today:
 - Run create accepts a free-form `payload`. Trigger payloads (manual, webhook, GitHub event) are not validated against a declared input schema.
 - After a terminal status, nothing optional runs (audit export, notification). Observability already never fails a run (DES-0010); end-of-run *actions* are unspecified.
 
-This Draft specifies the **public kernel contracts** that make those stations runnable. Concrete model providers and agent providers each need their own follow-up SDD. Authoring UI remains DES-0003 (Draft).
+This SDD specifies the **public kernel contracts** that make those stations runnable. Concrete model providers and agent providers each need their own follow-up SDD. Authoring UI remains DES-0003 (Draft).
 
-**Why Draft (not Approved):** dual human + agent review is mandatory. This turn authors the Draft only. **Do not treat this document as an implementation gate.**
+**Dual review complete (2026-12-30 America/Santiago).** Marcos Blazquez + Clark Bot **Approve**. §13 is green; the first implementation slice is authorized under the hard rules below. Q-MDL-1/2/3, Q-AGT-1/2, Q-BRN-1/2/3, Q-RIN-1/2, Q-EOR-1, and Q-CAT-1 proposed defaults are accepted as approved decisions.
 
 **Hard rules (must survive into any future build):**
 
@@ -83,7 +83,7 @@ Without one SDD, each authoring client will invent private station configs, priv
 
 **In scope:** `ModelPort` protocol and value types; backward-compatible `LlmPort` shim; `model_step` / `agent_step` / `branch` station contracts and outcome policies; safe branch expression language; declared run-input schema and trigger mapping; end-of-run action contract; DES-0012 catalog entries for the new kinds; redaction and secret-ref rules; fake adapters; planned TEST IDs.
 
-**Out of scope:** see Explicit non-goals (§8). No implementation while Draft.
+**Out of scope:** see Explicit non-goals (§8). First-slice implementation is authorized while Status is **Approved** and §13 is green.
 
 ---
 
@@ -144,7 +144,7 @@ Engine, traveler schema, Gatekeeper, `VariableResolverPort`, and `ExternalJobPor
 | Run-input binder | `src/policies/run_inputs.py` (pure) | Validate trigger payload against declared schema; seed flow vars |
 | End-of-run runner | `src/policies/end_of_run.py` (pure driver) | After terminal status: export / notify; swallow failures |
 | Station-kind catalog entries | docs / registry metadata | DES-0012 shape for `model_step`, `agent_step`, `branch` |
-| Future model adapters | `adapters/models/` | AWS Bedrock, OpenAI-compatible HTTP — **each needs its own SDD** |
+| Future model adapters | `adapters/models/` | Cloud and OpenAI-compatible HTTP providers — **each needs its own SDD** |
 | Future agent providers | `adapters/` as `ExternalJobPort` | Each needs its own SDD |
 
 ### 2.4 Design decisions
@@ -158,13 +158,13 @@ Engine, traveler schema, Gatekeeper, `VariableResolverPort`, and `ExternalJobPor
 | **DES-0014-E** | `model_step` outcome policy: transport / timeout / auth / unresolved bind / `ModelError` → **error** (escalate); empty text when `require_non_empty` (default true) or JSON-schema mismatch → **failure** (rework); otherwise **success** (PASS) | Treat schema mismatch as error; treat timeout as failure | Verdicts are rework-worthy; infrastructure faults are not (DES-0011-F analogy) |
 | **DES-0014-F** | `agent_step` is a thin station over DES-0011: `JobSpec.kind` = provider kind; inputs include resolved `repo`, `ref`, `instructions`; `mode` `await` \| `start_only`; `deadline_s` from station config. Outcomes use DES-0011-F unchanged | New `AgentPort`; blocking in-process agent SDK | One job protocol; agent providers are ExternalJobPort providers with their own SDDs |
 | **DES-0014-G** | On `succeeded` (await) or accepted `start` (`start_only`), persist provider-reported PR URL and/or branch URL as `ArtifactRef(kind="agent_pr")` / `ArtifactRef(kind="agent_branch")`. Missing URL on success is allowed (note only) unless `require_pr_url=true` (then **failure**) | Require a PR on every success; store URLs only in payload | Artifacts match traveler `@0.1`; some agent jobs produce a branch without a PR |
-| **DES-0014-H** | `branch` evaluates a closed expression language: `equals`, `not_equals`, `in`, `exists`, numeric `lt` / `lte` / `gt` / `gte`, combined with `and` / `or` / `not`. Operands are flow-var identifiers or JSON literals. **No `eval`, no calls, no dotted paths.** First matching named branch wins; **`default` is required** | Jinja; Python `eval`; JSONPath | Authorable, testable, fail closed; matches DES-0008 flat identifiers (Q-VAR-3) |
-| **DES-0014-I** | Branch routing writes `payload["_branch_outcome"] = {station_id: outcome_id}` and records `RoutingDecision.PASS` with note `branch outcome=<id>`. Graph `Edge` gains optional `on_outcome` (Q-BRN-2). Runtime prefers `on_outcome`, then existing `on_status` / `on_decision` | Overload `RoutingDecision` with free-form strings; encode outcome in `status` | Named outcomes stay out of the closed decision enum; existing graphs keep working |
-| **DES-0014-J** | Workflow definition may declare `run_inputs[]`: `{name, type, required, default}`. Types: `string`, `number`, `boolean`, `json`. At run create, trigger payload fields map **by name** into flow vars. Missing required / type mismatch / non-identifier name → **fail closed** (deny, no station entry). Unknown trigger keys are ignored (Q-RIN-1) | Free-form payload only; fail on unknown keys | Declared schema is the public contract; extra webhook fields must not deny a run |
-| **DES-0014-K** | Trigger kinds in first slice: `manual`, `webhook`, `github_event`. Mapping is the same name-based bind; GitHub-event nested paths are **not** walked in first slice (Q-RIN-2) | Per-trigger mapping language | One binder; nested event shapes wait for a follow-up |
+| **DES-0014-H** | `branch` evaluates a closed expression language: keyword `eq` / `ne` / `in` / `exists`, numeric `lt` / `lte` / `gt` / `gte`, combined with `and` / `or` / `not` (Q-BRN-1). Operands are flow-var identifiers or JSON literals. **No `eval`, no calls, no dotted paths.** First matching named branch wins; **`default` is required**. Missing var: `exists` is false; any other predicate is **error** (Q-BRN-3) | Jinja; Python `eval`; JSONPath; symbolic `==` / `!=` | Authorable, testable, fail closed; matches DES-0008 flat identifiers (Q-VAR-3) |
+| **DES-0014-I** | Branch routing writes `payload["_branch_outcome"] = {station_id: outcome_id}` and records `RoutingDecision.PASS` with note `branch outcome=<id>`. Graph `Edge` gains optional `on_outcome` (Q-BRN-2, **Approved 2026-12-30**). Runtime prefers `on_outcome`, then existing `on_status` / `on_decision` | Overload `RoutingDecision` with free-form strings; encode outcome in `status` | Named outcomes stay out of the closed decision enum; existing graphs keep working |
+| **DES-0014-J** | Workflow definition may declare `run_inputs[]`: `{name, type, required, default}`. Types: `string`, `number`, `boolean`, `json`. At run create, trigger payload fields map **by name** into flow vars. Missing required / type mismatch / non-identifier name → **fail closed** (deny, no station entry). Unknown trigger keys are ignored (Q-RIN-1, **Approved 2026-12-30**) | Free-form payload only; fail on unknown keys | Declared schema is the public contract; extra webhook fields must not deny a run |
+| **DES-0014-K** | Trigger kinds in first slice: `manual`, `webhook`, `github_event`. Mapping is the same name-based bind; GitHub-event nested paths are **not** walked in first slice (Q-RIN-2, **Approved 2026-12-30**: top-level names only) | Per-trigger mapping language | One binder; nested event shapes wait for a follow-up |
 | **DES-0014-L** | End-of-run actions run **after** terminal status is checkpointed. Failures are audited and swallowed. Actions never mutate `status`, `rework_count`, or routing verdict. Kinds: `audit_export`, `notify_job` (`ExternalJobPort` `start_only`), `notify_webhook` | Actions as ordinary stations; fail the run on notify error | Terminal verdict is the factory’s product; hooks are side effects |
 | **DES-0014-M** | Each new station kind publishes a DES-0012 catalog record (§5.6). Authoring tools render inspectors from that record; they do not invent private field names | UI-only schemas | One catalog shape for canvas and kernel |
-| **DES-0014-N** | Test-first with `FakeModel` + `FakeExternalJobs`. Provider adapters under `adapters/models/` (candidates: AWS Bedrock, OpenAI-compatible HTTP) and agent providers are **out of scope** except the contract | Ship a first real provider now | Provider-agnostic kernel; real adapters get their own SDD |
+| **DES-0014-N** | Test-first with `FakeModel` + `FakeExternalJobs`. Provider adapters under `adapters/models/` (candidates: cloud model APIs, OpenAI-compatible HTTP) and agent providers are **out of scope** except the contract | Ship a first real provider now | Provider-agnostic kernel; real adapters get their own SDD |
 | **DES-0014-O** | First implementation slice, after Approval, lands **`model_step` + `branch` + run inputs** before `agent_step` and end-of-run actions | All six surfaces in one PR | Unblocks authoring of the common path with the fewest new ports |
 
 ---
@@ -252,7 +252,7 @@ Same checkpointer ports as DES-0002. `payload["vars"]`, artifacts, and audit per
 | Authoring catalog | JSON records | n/a | DES-0012 shape (§5.6); no runtime I/O |
 | In-process tests | Python API | n/a | `FakeModel` + `FakeExternalJobs` |
 
-Gatekeeper still requires an Approved `sdd_id` for the **workflow** being run. This Draft does not authorize those workflows’ implementation.
+Gatekeeper still requires an Approved `sdd_id` for the **workflow** being run. This SDD authorizes the kernel contracts; it does not authorize unrelated workflow implementations.
 
 ### 4.2 Port sketches (illustrative — not implementation)
 
@@ -324,7 +324,7 @@ Forbidden in `src/`:
 | `adapters/local/fake_model.py` | **In scope after Approval.** `FakeModel(script=...)`: exact / prefix prompt match (same idea as `ScriptedLlm`), scripted usage + latency, injectable `ModelError`, optional JSON body. Deterministic. |
 | Existing `NullLlm` / `ScriptedLlm` / `EchoLlm` | Remain valid `LlmPort` implementations. After Approval they MAY gain a `ModelPort` shim. |
 | Existing `FakeExternalJobs` | Reused by `agent_step` tests. Scripted success may include `outputs.pr_url` / `outputs.branch_url`. |
-| `adapters/models/` (AWS Bedrock, OpenAI-compatible HTTP, …) | **Out of scope.** Each candidate needs its own follow-up SDD and a shared `ModelPort` contract suite. |
+| `adapters/models/` (cloud model APIs, OpenAI-compatible HTTP, …) | **Out of scope.** Each candidate needs its own follow-up SDD and a shared `ModelPort` contract suite. |
 | Agent providers as `ExternalJobPort` | **Out of scope.** Each provider needs its own SDD and the DES-0011 contract suite. |
 | End-of-run webhook | Adapter-owned HTTP; kernel sees a small notify port or `ExternalJobPort` `kind="webhook"`. |
 
@@ -509,32 +509,32 @@ Station: branch
 |---|---|---|---|
 | A-1 | DES-0008 flat `{{identifier}}` is enough for first-slice templates | Authors need dotted paths | Q-VAR-3 remains; this SDD does not extend the grammar |
 | A-2 | DES-0011 first slice (port + fake + driver) is available when `agent_step` is implemented | Agent station blocked | First slice of *this* SDD lands `model_step` + `branch` + run inputs first (DES-0014-O) |
-| A-3 | DES-0009 run bind (Approved or still Draft) remains the only create path | Private trigger endpoints appear | Run-input bind hooks RequestGateway create; no second inbound authority |
-| A-4 | DES-0012 catalog shape stays `{id, display_name, description, outcomes, config[]}` | Catalog SDD diverges | §5.6 freezes the fields this SDD needs; align when DES-0012 lands |
+| A-3 | DES-0009 run bind (**Approved**) remains the only create path | Private trigger endpoints appear | Run-input bind hooks RequestGateway create; no second inbound authority |
+| A-4 | DES-0012 catalog shape stays `{id, display_name, description, outcomes, config[]}` | Catalog SDD diverges | §5.6 freezes the fields this SDD needs (Q-CAT-1); align when DES-0012 lands |
 | A-5 | `Edge` can gain optional `on_outcome` without breaking existing graphs | Runtime match order surprises | Unconditional and `on_status` / `on_decision` edges keep current precedence after `on_outcome` |
-| A-6 | Dual review before any implementation merge | Agents implement from Draft | §13 + CONTRIBUTING; Status stays Draft in this package |
+| A-6 | Dual review before any implementation merge | Agents implement from Draft | Dual Approve recorded 2026-12-30; §13 green |
 
 ---
 
 ## 8. Explicit non-goals
 
-- **NG1:** No concrete model-provider adapter (including AWS Bedrock and OpenAI-compatible HTTP) in this SDD. Candidates are listed only so follow-up SDDs have a home under `adapters/models/`.
+- **NG1:** No concrete model-provider adapter (including cloud model APIs and OpenAI-compatible HTTP) in this SDD. Candidates are listed only so follow-up SDDs have a home under `adapters/models/`.
 - **NG2:** No concrete agent-provider adapter and no named third-party coding-agent product in this SDD or its tests.
-- **NG3:** No authoring UI, canvas, or Studio implementation (DES-0003 remains Draft).
+- **NG3:** No authoring UI or canvas implementation (DES-0003 remains Draft).
 - **NG4:** No `eval`, user-supplied code, Jinja, or dotted-path binds in branch or templates.
 - **NG5:** No traveler schema id bump, Gatekeeper fork, or new engine.
 - **NG6:** No secret manager; ports consume `secret_refs` only.
 - **NG7:** No end-of-run action that can change terminal status or fail the run.
 - **NG8:** No Cucumber / Gherkin toolchain.
 - **NG9:** No real cloud account deploy from an implementation PR or CI.
-- **NG10:** No implementation while Status is Draft. This package contains no runtime code.
+- **NG10:** No provider adapters, authoring UI, traveler schema bump, or nested trigger-path language in the first implementation slice. `agent_step` and end-of-run actions stay later slices.
 - **NG11:** Public kernel stays consumer-agnostic. Named reviewers on this SDD are Marcos Blazquez and Clark Bot only.
 
 ---
 
 ## 9. Acceptance criteria for agent implementation
 
-Concrete and binary. Agents may implement **only after** gate criteria (§13) are green (Status **Approved**). While Draft, these criteria are the planned bar — **not** authorization.
+Concrete and binary. Status is **Approved** and §13 is green (2026-12-30). First-slice agents implement AC-MDL-01…10, AC-BRN-01…05, AC-RIN-01…05, AC-CAT-01, and AC-TST-01. AC-AGT-* and AC-EOR-* remain later slices.
 
 | ID | Criterion | Verification method |
 |---|---|---|
@@ -594,32 +594,32 @@ Concrete and binary. Agents may implement **only after** gate criteria (§13) ar
 
 ## 11. Human + agent review checklist
 
-Reviewers must check each item. Architecture-critical items require **human** sign-off. Boxes stay empty while Status is Draft.
+Reviewers must check each item. Architecture-critical items require **human** sign-off. Dual review recorded 2026-12-30.
 
 | # | Check | Human | Agent | Critical? |
 |---|---|---|---|---|
-| 1 | Goals and non-goals are clear and consistent | ☐ | ☐ | Yes |
-| 2 | Architecture fits hexagonal / factory rules; no provider code in `src/`; no Gatekeeper fork | ☐ | ☐ | Yes |
-| 3 | Interfaces and failure modes are specified | ☐ | ☐ | Yes |
-| 4 | Acceptance criteria are testable | ☐ | ☐ | Yes |
-| 5 | Traceability IDs are complete and unique | ☐ | ☐ | Yes |
-| 6 | Gate criteria are unambiguous | ☐ | ☐ | Yes |
-| 7 | Security: secret refs only, redaction, no secrets in labels / events / usage artifacts | ☐ | ☐ | Yes |
-| 8 | Glossary terms used consistently | ☐ | ☐ | No |
-| 9 | Visuals / diagrams present or explicitly deferred | ☐ | ☐ | No |
-| 10 | No implementation leakage; no private product names; no named third-party coding-agent products | ☐ | ☐ | Yes |
-| 11 | `LlmPort` backward compatibility and `ModelPort` shape acceptable | ☐ | ☐ | Yes |
-| 12 | `agent_step` reuses DES-0011 rather than a new job port | ☐ | ☐ | Yes |
-| 13 | Branch language is closed and fail-closed; default branch required | ☐ | ☐ | Yes |
-| 14 | Run-input bind fails closed; end-of-run never changes terminal status | ☐ | ☐ | Yes |
-| 15 | DES-0012 catalog shape is sufficient for the three kinds | ☐ | ☐ | Yes |
+| 1 | Goals and non-goals are clear and consistent | ☑ | ☑ | Yes |
+| 2 | Architecture fits hexagonal / factory rules; no provider code in `src/`; no Gatekeeper fork | ☑ | ☑ | Yes |
+| 3 | Interfaces and failure modes are specified | ☑ | ☑ | Yes |
+| 4 | Acceptance criteria are testable | ☑ | ☑ | Yes |
+| 5 | Traceability IDs are complete and unique | ☑ | ☑ | Yes |
+| 6 | Gate criteria are unambiguous | ☑ | ☑ | Yes |
+| 7 | Security: secret refs only, redaction, no secrets in labels / events / usage artifacts | ☑ | ☑ | Yes |
+| 8 | Glossary terms used consistently | ☑ | ☑ | No |
+| 9 | Visuals / diagrams present or explicitly deferred | ☑ | ☑ | No |
+| 10 | No implementation leakage; no private product names; no named third-party coding-agent products | ☑ | ☑ | Yes |
+| 11 | `LlmPort` backward compatibility and `ModelPort` shape acceptable | ☑ | ☑ | Yes |
+| 12 | `agent_step` reuses DES-0011 rather than a new job port | ☑ | ☑ | Yes |
+| 13 | Branch language is closed and fail-closed; default branch required | ☑ | ☑ | Yes |
+| 14 | Run-input bind fails closed; end-of-run never changes terminal status | ☑ | ☑ | Yes |
+| 15 | DES-0012 catalog shape is sufficient for the three kinds | ☑ | ☑ | Yes |
 
 **Sign-off**
 
 | Role | Name | Date | Decision |
 |---|---|---|---|
-| Human reviewer | TBD — Marcos Blazquez | | Approve / Changes requested |
-| Agent reviewer | TBD — Clark Bot | | Approve / Changes requested |
+| Human reviewer | Marcos Blazquez | 2026-12-30 America/Santiago | **Approve** |
+| Agent reviewer | Clark Bot | 2026-12-30 America/Santiago | **Approve** |
 
 ---
 
@@ -646,18 +646,18 @@ IDs must remain stable once Approved. New work gets new IDs; do not reuse.
 
 All of the following must be true:
 
-- [ ] Status is **Approved** (both human and agent reviews recorded).
-- [ ] All **Critical** checklist items signed off by a human.
-- [ ] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
-- [ ] Non-goals and failure/rework policy are non-empty and specific.
-- [ ] Acceptance criteria are binary/testable (no vague “should be good”).
-- [ ] No open blocking questions in §15 (or each has an approved interim decision).
-- [ ] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists).
-- [ ] `config/sdd_status.json` lists `"DES-0014"` matching the Status cell.
+- [x] Status is **Approved** (both human and agent reviews recorded).
+- [x] All **Critical** checklist items signed off by a human.
+- [x] Every `REQ-*` maps to at least one `DES-*` and planned `TEST-*`.
+- [x] Non-goals and failure/rework policy are non-empty and specific.
+- [x] Acceptance criteria are binary/testable (no vague “should be good”).
+- [x] No open blocking questions in §15 (or each has an approved interim decision) — **Q-MDL-1/2/3, Q-AGT-1/2, Q-BRN-1/2/3, Q-RIN-1/2, Q-EOR-1, Q-CAT-1 accepted as approved decisions** (Marcos + Clark, 2026-12-30).
+- [x] Maturity / process owners acknowledge this SDD in the workflow tracker (when tooling exists) — README / CONTRIBUTING / `config/sdd_status.json` updated.
+- [x] `config/sdd_status.json` lists `"DES-0014": "Approved"` matching the Status cell.
 
 **Only when every box is checked may agents generate implementation for this workflow.**
 
-**Current state:** Status is **Draft** — §13 is **red**. Implementation is **Not authorized**. Dual review is TBD (Marcos Blazquez human, Clark Bot agent).
+**Current state:** Status is **Approved** — §13 is **green**. First-slice `ModelPort` + `model_step` + `branch` + run inputs is authorized. `agent_step` and end-of-run actions remain later slices.
 
 ---
 
@@ -684,18 +684,18 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 
 | ID | Question | Owner | Due | Resolution |
 |---|---|---|---|---|
-| **Q-MDL-1** | Keep `LlmPort.complete(prompt) -> str` as a façade over `ModelPort`, or require every caller to migrate in the first slice? | Dual review | Before Approval (blocking unless interim accepted) | **Proposed default:** keep the façade. Existing assembly / quality assist stays on `LlmPort`. New stations use `ModelPort`. |
-| **Q-MDL-2** | Persist full model completion text on the traveler, or only the configured `output_key` plus a usage artifact? | Dual review | Before Approval (or accept interim) | **Proposed default:** write `output_key` (needed downstream) and `ArtifactRef(kind="model_usage")`. Do not copy prompt or raw completion into journey notes, metrics, or end-of-run payloads. |
-| **Q-MDL-3** | JSON-schema mismatch: **failure** (rework) or **error** (escalate)? | Dual review | Before Approval (or accept interim) | **Proposed default:** **failure** (rework). The model returned a verdict-shaped body that did not meet the contract; infrastructure faults stay **error**. |
-| **Q-AGT-1** | Where do PR / branch URLs come from — `JobLogs` artifact, a provider output map on poll, or a follow-up fetch? | Dual review | Before Approval (or accept interim) | **Proposed default:** provider maps optional `pr_url` / `branch_url` on the terminal poll (or start result). Station copies present URLs to `ArtifactRef`. Fake adapter scripts those fields. |
-| **Q-AGT-2** | Default `agent_step` deadline: DES-0011’s 1800s, or a longer agent-oriented default? | Marcos | Before Approval (or accept interim) | **Proposed default:** **1800s**, same as DES-0011, configurable per station, hard max 86400s. |
-| **Q-BRN-1** | Expression surface: keyword ops (`eq`, `exists`) as in §5.3.3, or symbolic (`==`, `!=`)? | Dual review | Before Approval (or accept interim) | **Proposed default:** keyword ops only in the first slice (easier to scan; no ambiguity with templates). |
-| **Q-BRN-2** | Route named outcomes by extending `Edge` with `on_outcome`, or by overloading `RoutingDecision`? | Dual review | Before Approval (blocking unless interim accepted) | **Proposed default:** additive `Edge.on_outcome` plus `payload["_branch_outcome"]`. Do not widen the closed `RoutingDecision` enum. |
-| **Q-BRN-3** | Missing flow var during branch evaluate: take `default`, or fail closed as **error**? | Dual review | Before Approval (or accept interim) | **Proposed default:** `exists` is false when missing; any other predicate on a missing var is **error** (escalate). Silent default would hide authoring mistakes. |
-| **Q-RIN-1** | Unknown trigger keys: ignore, or fail closed? | Dual review | Before Approval (or accept interim) | **Proposed default:** **ignore** unknown keys. Declared required fields still fail closed when missing or mistyped. |
-| **Q-RIN-2** | First-slice GitHub-event mapping: top-level names only, or nested field paths? | Dual review | Before Approval (or accept interim) | **Proposed default:** **top-level names only**, matching DES-0008 flat identifiers. Nested event walks need a later amendment. |
-| **Q-EOR-1** | End-of-run webhook: dedicated tiny notify port, or `ExternalJobPort` `kind="webhook"` `start_only`? | Dual review | Before Approval (or accept interim) | **Proposed default:** `notify_webhook` may use either; first slice implements `notify_job` via `ExternalJobPort` `start_only` and treats webhook as the same job kind when a webhook provider adapter exists. |
-| **Q-CAT-1** | DES-0012 is not in tree on `main` at draft time. Freeze the catalog field list here, or wait for DES-0012? | Dual review | Before Approval (or accept interim) | **Proposed default:** freeze the field list in §5.6 (`id`, `display_name`, `description`, `outcomes{id,label}`, config `key`/`type`/`default`/`min`/`max`/`enum_values`/`required`/`help`/`advanced`) and align wording when DES-0012 lands. |
+| **Q-MDL-1** | Keep `LlmPort.complete(prompt) -> str` as a façade over `ModelPort`, or require every caller to migrate in the first slice? | Dual review | Before Approval (blocking unless interim accepted) | **Approved (2026-12-30):** keep the façade. Existing assembly / quality assist stays on `LlmPort`. New stations use `ModelPort`. |
+| **Q-MDL-2** | Persist full model completion text on the traveler, or only the configured `output_key` plus a usage artifact? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** write `output_key` (needed downstream) and `ArtifactRef(kind="model_usage")`. Do not copy prompt or raw completion into journey notes, metrics, or end-of-run payloads. |
+| **Q-MDL-3** | JSON-schema mismatch: **failure** (rework) or **error** (escalate)? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** **failure** (rework). The model returned a verdict-shaped body that did not meet the contract; infrastructure faults stay **error**. |
+| **Q-AGT-1** | Where do PR / branch URLs come from — `JobLogs` artifact, a provider output map on poll, or a follow-up fetch? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** provider maps optional `pr_url` / `branch_url` on the terminal poll (or start result). Station copies present URLs to `ArtifactRef`. Fake adapter scripts those fields. |
+| **Q-AGT-2** | Default `agent_step` deadline: DES-0011’s 1800s, or a longer agent-oriented default? | Marcos | Before Approval (or accept interim) | **Approved (2026-12-30):** **1800s**, same as DES-0011, configurable per station, hard max 86400s. |
+| **Q-BRN-1** | Expression surface: keyword ops (`eq`, `exists`) as in §5.3.3, or symbolic (`==`, `!=`)? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** keyword ops only in the first slice (easier to scan; no ambiguity with templates). |
+| **Q-BRN-2** | Route named outcomes by extending `Edge` with `on_outcome`, or by overloading `RoutingDecision`? | Dual review | Before Approval (blocking unless interim accepted) | **Approved (2026-12-30):** additive `Edge.on_outcome` plus `payload["_branch_outcome"]`. Do not widen the closed `RoutingDecision` enum. |
+| **Q-BRN-3** | Missing flow var during branch evaluate: take `default`, or fail closed as **error**? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** `exists` is false when missing; any other predicate on a missing var is **error** (escalate). Silent default would hide authoring mistakes. |
+| **Q-RIN-1** | Unknown trigger keys: ignore, or fail closed? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** **ignore** unknown keys. Declared required fields still fail closed when missing or mistyped. |
+| **Q-RIN-2** | First-slice GitHub-event mapping: top-level names only, or nested field paths? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** **top-level names only**, matching DES-0008 flat identifiers. Nested event walks need a later amendment. |
+| **Q-EOR-1** | End-of-run webhook: dedicated tiny notify port, or `ExternalJobPort` `kind="webhook"` `start_only`? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** `notify_webhook` may use either; first slice implements `notify_job` via `ExternalJobPort` `start_only` and treats webhook as the same job kind when a webhook provider adapter exists. |
+| **Q-CAT-1** | DES-0012 is not in tree on `main` at draft time. Freeze the catalog field list here, or wait for DES-0012? | Dual review | Before Approval (or accept interim) | **Approved (2026-12-30):** freeze the field list in §5.6 (`id`, `display_name`, `description`, `outcomes{id,label}`, config `key`/`type`/`default`/`min`/`max`/`enum_values`/`required`/`help`/`advanced`) and align wording when DES-0012 lands. |
 
 ---
 
@@ -704,6 +704,7 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | Date | Author | Change |
 |---|---|---|
 | 2026-12-29 | Marcos Blazquez (direction) + Clark Bot | Initial **Draft**: `ModelPort` (backward-compatible `LlmPort`), `model_step` / `agent_step` / `branch`, declared run inputs, end-of-run actions, DES-0012 catalog shape; dual review TBD; no implementation |
+| 2026-12-30 | Marcos Blazquez + Clark Bot | Dual review → **Approved**; Q-MDL-1/2/3, Q-AGT-1/2, Q-BRN-1/2/3, Q-RIN-1/2, Q-EOR-1, Q-CAT-1 proposed defaults accepted as approved decisions; §13 green; first slice (`ModelPort`, `model_step`, `branch`, run inputs) authorized |
 
 ---
 
@@ -728,7 +729,7 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | Time | Fake `Clock`; no real sleeps |
 | Traceability | Test docstrings cite TEST-* and DES-0014-* |
 
-### Planned TEST IDs (post-Approval)
+### TEST IDs (first slice implements MDL / BRN / RIN; AGT / EOR deferred)
 
 | TEST ID | Layer | Given / When / Then |
 |---|---|---|
@@ -764,21 +765,21 @@ Prefer project glossary terms from [0001-hextory-vision.md](0001-hextory-vision.
 | TEST-EOR-02 | behavior | **Given** an end-of-run action that raises **When** the run has already `escalated` **Then** status stays `escalated`, `rework_count` is unchanged, and the run result is the escalated traveler |
 | TEST-EOR-03 | behavior | **Given** `notify_job` **When** the run terminals **Then** `ExternalJobPort.start` is called with `mode=start_only` and the notify payload contains no seeded secret |
 
-### First implementation slice (authorized only after Approval)
+### First implementation slice (authorized)
 
-§13 is **not** green. After dual Approve, land work in this order:
+§13 is green. The authorized first slice lands:
 
 1. **`ModelPort` + `LlmPort` façade + `FakeModel`** and TEST-MDL-01/02/09/10.
 2. **`model_step` station** (resolve, write `output_key`, outcome policy, usage artifact) and TEST-MDL-03…08.
 3. **`branch` station** (parser, evaluator, `Edge.on_outcome`) and TEST-BRN-01…05.
 4. **Declared run inputs** at RequestGateway create and TEST-RIN-01…05.
-5. Catalog records for `model_step` and `branch` (TEST-MDL-11) plus TEST-MDL-12.
-6. **`agent_step`** on DES-0011 + TEST-AGT-01…06 and the `agent_step` catalog record.
-7. **End-of-run actions** + TEST-EOR-01…03.
-8. Do **not** add any concrete model-provider or agent-provider adapter, Studio UI, traveler schema bump, or nested trigger-path language.
+5. Catalog records for `model_step`, `agent_step`, and `branch` (TEST-MDL-11) plus TEST-MDL-12.
+6. **Deferred:** `agent_step` on DES-0011 + TEST-AGT-01…06.
+7. **Deferred:** end-of-run actions + TEST-EOR-01…03.
+8. Do **not** add any concrete model-provider or agent-provider adapter, authoring UI, traveler schema bump, or nested trigger-path language.
 
 ---
 
 ## Review records
 
-Dual review **pending**. Status remains **Draft**. Implementation is **Not authorized**. Proposed defaults in §15 are **not** approved decisions until Marcos Blazquez and Clark Bot record review.
+Dual Approval recorded: human Approve (Marcos Blazquez, 2026-12-30 America/Santiago — proposed defaults accepted) + agent Approve (Clark Bot, 2026-12-30 America/Santiago — checklist pass; [DES-0014-agent-review-20261230.md](reviews/DES-0014-agent-review-20261230.md)). Q-MDL-1/2/3, Q-AGT-1/2, Q-BRN-1/2/3, Q-RIN-1/2, Q-EOR-1, and Q-CAT-1 proposed defaults accepted as approved decisions. §13 is green; the first slice (`ModelPort`, `model_step`, `branch`, run inputs) is authorized.
