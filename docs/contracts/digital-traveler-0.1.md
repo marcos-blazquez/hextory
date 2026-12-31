@@ -61,6 +61,17 @@ Additive under `@0.1` (Q-VAR-1 accepted; no schema id bump):
 
 See [DES-0008](../design/0008-env-and-flow-variables.md) and [variable-resolver-0.1.md](variable-resolver-0.1.md).
 
+## Reserved payload keys (DES-0012)
+
+Additive under `@0.1` (Q-SKC-2 accepted; no schema id bump):
+
+| Key | Rule |
+|---|---|
+| `payload["_human_review"]` | Pause metadata for a pending or recently applied human review: `station`, `attempt`, `handle`, `deadline_at`, `state`. Not a required core field. |
+| `ArtifactRef(kind="human_review")` | Serializable review handle persisted with the traveler while a review is outstanding. |
+
+See [DES-0012](../design/0012-station-kind-catalog-and-human-review.md) and [station-kind-0.1.md](station-kind-0.1.md).
+
 ## Versioning
 
 | Change type | Action |

@@ -55,6 +55,7 @@ from adapters.observability.otlp_exporter import (
     safe_export_traveler,
 )
 from src.domain.eval_export import export_eval_jsonl
+from src.domain.station_kind import export_station_kind_catalog
 from src.domain.journey import build_journey_timeline, format_journey_text, journey_timeline_json
 from src.domain.trajectory import build_trajectory, format_trajectory_text, trajectory_json
 from src.gateway.request_gateway import RequestGateway
@@ -741,6 +742,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ex_p.set_defaults(func=cmd_eval_export)
 
+    sk_p = sub.add_parser(
+        "station-kinds",
+        help="Export the station-kind catalog (DES-0012)",
+    )
+    sk_p.add_argument(
+        "--format",
+        choices=["json"],
+        default="json",
+        help="Output format (default: json)",
+    )
+    sk_p.set_defaults(func=cmd_station_kinds)
+
     otlp_p = sub.add_parser(
         "otlp-export",
         help="Export a persisted run as an OTLP/HTTP trace (JSON or protobuf)",
@@ -846,6 +859,16 @@ def cmd_otlp_export(args: argparse.Namespace) -> int:
         f"otlp-export ok traveler_id={traveler_id} preset={result.preset} "
         f"format={result.format} status={result.status_code}"
     )
+    return 0
+
+
+def cmd_station_kinds(args: argparse.Namespace) -> int:
+    """Print the pure station-kind catalog (DES-0012-P / Q-SKC-10)."""
+    fmt = (getattr(args, "format", None) or "json").strip().lower()
+    if fmt != "json":
+        print(f"station-kinds: unsupported --format {fmt!r}", file=sys.stderr)
+        return 1
+    sys.stdout.write(json.dumps(export_station_kind_catalog(), indent=2, sort_keys=False) + "\n")
     return 0
 
 

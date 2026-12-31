@@ -13,8 +13,8 @@ from src.departments.assembly import run_assembly
 from src.departments.packaging import NODE_ID as PACKAGING
 from src.departments.packaging import run_packaging
 from src.departments.quality import NODE_ID as QUALITY
-from src.departments.quality import run_quality
 from src.domain.traveler import AuditEvent, DigitalTraveler, utc_now
+from src.graphs.quality_bind import fill_seed_node_meta, run_quality_with_meta
 from src.graphs.registry import Edge, GraphRegistry, WorkflowDefinition
 from src.ports.eval import EvalPort
 from src.ports.llm import LlmPort
@@ -53,12 +53,6 @@ def build_linear_quality_gate_definition(
         max_rework=LINEAR_QUALITY_GATE_MAX_REWORK,
     )
     retry_codes = tuple(non_retryable_codes)
-    inject_quality = (
-        llm is not None
-        or eval_port is not None
-        or stop_on_repeated_defect
-        or bool(retry_codes)
-    )
 
     if llm is None:
 
@@ -73,20 +67,17 @@ def build_linear_quality_gate_definition(
 
         wf.register_node(ASSEMBLY, _intake_llm)
 
-    if not inject_quality:
-        wf.register_node(QUALITY, run_quality)
-    else:
+    def _quality(traveler: DigitalTraveler) -> DigitalTraveler:
+        return run_quality_with_meta(
+            traveler,
+            wf,
+            llm=llm,
+            eval_port=eval_port,
+            stop_on_repeated_defect=stop_on_repeated_defect,
+            non_retryable_codes=retry_codes,
+        )
 
-        def _quality(traveler: DigitalTraveler) -> DigitalTraveler:
-            return run_quality(
-                traveler,
-                llm=llm,
-                eval_port=eval_port,
-                stop_on_repeated_defect=stop_on_repeated_defect,
-                non_retryable_codes=retry_codes,
-            )
-
-        wf.register_node(QUALITY, _quality)
+    wf.register_node(QUALITY, _quality)
 
     wf.register_node(PACKAGING, run_packaging)
 
@@ -102,6 +93,7 @@ def build_linear_quality_gate_definition(
         )
     )
     # quality FAIL → no rework edge; runner stops at escalated (DES-0007-B/D)
+    fill_seed_node_meta(wf, quality_config={"max_rework": LINEAR_QUALITY_GATE_MAX_REWORK})
     return wf
 
 

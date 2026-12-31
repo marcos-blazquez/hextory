@@ -14,6 +14,13 @@ from src.ports.external_job import (
     StationOutcome,
 )
 from src.ports.eval import EvalPort, EvalResult, NoOpEval
+from src.ports.human_review import (
+    HumanReviewPort,
+    ReviewError,
+    ReviewHandle,
+    ReviewSpec,
+    ReviewStatus,
+)
 from src.ports.gatekeeper import GateDecision, Gatekeeper
 from src.ports.graph_runner import GraphRunner
 from src.ports.id_generator import IdGenerator, UuidGenerator
@@ -57,6 +64,7 @@ __all__ = [
     "GateDecision",
     "Gatekeeper",
     "GraphRunner",
+    "HumanReviewPort",
     "IdGenerator",
     "IdempotencyStore",
     "InMemoryIdempotencyStore",
@@ -80,6 +88,10 @@ __all__ = [
     "NoOpMetrics",
     "NullLlm",
     "ResolveError",
+    "ReviewError",
+    "ReviewHandle",
+    "ReviewSpec",
+    "ReviewStatus",
     "SafeJourney",
     "SafeMetrics",
     "ScriptedLlm",

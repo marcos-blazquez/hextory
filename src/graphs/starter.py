@@ -9,7 +9,7 @@ from src.departments.assembly import run_assembly
 from src.departments.packaging import NODE_ID as PACKAGING
 from src.departments.packaging import run_packaging
 from src.departments.quality import NODE_ID as QUALITY
-from src.departments.quality import run_quality
+from src.graphs.quality_bind import fill_seed_node_meta, run_quality_with_meta
 from src.graphs.registry import Edge, GraphRegistry, WorkflowDefinition
 from src.ports.eval import EvalPort
 from src.ports.llm import LlmPort
@@ -31,12 +31,6 @@ def build_starter_definition(
         entry_node=ASSEMBLY,
     )
     retry_codes = tuple(non_retryable_codes)
-    inject_quality = (
-        llm is not None
-        or eval_port is not None
-        or stop_on_repeated_defect
-        or bool(retry_codes)
-    )
 
     if llm is None:
         wf.register_node(ASSEMBLY, run_assembly)
@@ -47,21 +41,17 @@ def build_starter_definition(
 
         wf.register_node(ASSEMBLY, _assembly)
 
-    if not inject_quality:
-        wf.register_node(QUALITY, run_quality)
-    else:
-        # Closures keep GraphRunner's unary call signature while injecting ports.
-        def _quality(traveler):
-            return run_quality(
-                traveler,
-                llm=llm,
-                eval_port=eval_port,
-                stop_on_repeated_defect=stop_on_repeated_defect,
-                non_retryable_codes=retry_codes,
-            )
+    def _quality(traveler):
+        return run_quality_with_meta(
+            traveler,
+            wf,
+            llm=llm,
+            eval_port=eval_port,
+            stop_on_repeated_defect=stop_on_repeated_defect,
+            non_retryable_codes=retry_codes,
+        )
 
-        wf.register_node(QUALITY, _quality)
-
+    wf.register_node(QUALITY, _quality)
     wf.register_node(PACKAGING, run_packaging)
 
     # assembly → quality (unconditional after assembly)
@@ -85,6 +75,7 @@ def build_starter_definition(
         )
     )
     # escalated is terminal (no edge)
+    fill_seed_node_meta(wf)
     return wf
 
 
