@@ -5,7 +5,7 @@
 | **Date** | 2026-12-30 21:48 America/Santiago |
 | **Stage** | Operational dark factory (candidate) — DES-0009 run bind, DES-0010 operated observability, DES-0011 ExternalJobPort, and DES-0014 first slice (`ModelPort` / `model_step` / `branch` / run inputs) in tree; DES-0003 Draft; AWS-SMOKE-003 not run; approvals≥1 expectation waived |
 | **Latest pulse** | [R-0103](reports/R-0103-20261230-2148.md) |
-| **Scorers** | Cursor Cloud Agent (code-PR fold-in); prior: Clark Bot + Marcos Blazquez + New Bot |
+| **Scorers** | Cursor Cloud Agent (code-PR fold-in); prior: Clark Bot + Marcos Blazquez |
 | **Method** | Per [ASPECTS.md](ASPECTS.md); each aspect 0–100; overall = mean |
 
 ## Scores
